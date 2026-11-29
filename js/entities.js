@@ -1056,6 +1056,9 @@
 
     pl.atkCd = Math.max(0, pl.atkCd - dt);
     pl.dashCd = Math.max(0, pl.dashCd - dt);
+    for (var ck in pl.cds) {
+      if (pl.cds[ck] > 0) pl.cds[ck] = Math.max(0, pl.cds[ck] - dt);
+    }
     pl.iframe = Math.max(0, pl.iframe - dt);
     pl.hitFlash = Math.max(0, pl.hitFlash - dt);
     pl.comboT = Math.max(0, pl.comboT - dt);
