@@ -12,7 +12,7 @@
   var Game = (C.Game = {
     player: null, slot: 0, world: null, screen: 'login',
     input: { moveX: 0, moveY: 0, attack: false, attackHold: false, dash: false, skills: [false, false, false, false, false], aimX: 0, aimY: 0, aimActive: false },
-    keys: {}, autoHunt: false, lastBossId: null, paused: false, fps: 0,
+    keys: {}, joyX: 0, joyY: 0, autoHunt: false, lastBossId: null, paused: false, fps: 0,
     init: function () {
       canvas = document.getElementById('game');
       ctx = canvas.getContext('2d');
@@ -56,6 +56,7 @@
         bgCanvas.style.width = vw + 'px';
         bgCanvas.style.height = vh + 'px';
       }
+      if (this.syncTouchUI) this.syncTouchUI();
     },
 
     setPlayer: function (p, slot) {
@@ -98,46 +99,79 @@
       if (this.keys['d'] || this.keys['arrowright']) x += 1;
       if (this.keys['w'] || this.keys['arrowup']) y -= 1;
       if (this.keys['s'] || this.keys['arrowdown']) y += 1;
+      /* 모바일 조이스틱 입력 합산 (키보드와 동시 사용 가능) */
+      x += this.joyX || 0;
+      y += this.joyY || 0;
+      var len = Math.hypot(x, y);
+      if (len > 1) { x /= len; y /= len; }
       return { x: x, y: y };
     },
 
+    isManualMove: function (mv) {
+      return Math.abs(mv.x) > 0.05 || Math.abs(mv.y) > 0.05;
+    },
+
+    /* 터치 컨트롤 — #touch 에 이벤트 위임하여 HUD가 다시 그려져도 조작이 살아있게 한다 */
     bindTouch: function () {
       var self = this;
-      var zone = document.getElementById('joyzone');
-      var knob = document.getElementById('joyknob');
-      if (!zone || zone.dataset.bound) return;
-      zone.dataset.bound = '1';
-      var joyId = null, cx = 0, cy = 0, R = 56;
-      if (zone) {
-        zone.addEventListener('pointerdown', function (e) {
-          e.preventDefault(); zone.setPointerCapture(e.pointerId);
+      var host = document.getElementById('touch');
+      if (!host || host.dataset.bound) return;
+      host.dataset.bound = '1';
+      var joyId = null, atkId = null, cx = 0, cy = 0, R = 56;
+      var knob = function () { return document.getElementById('joyknob'); };
+      var resetJoy = function () {
+        joyId = null;
+        self.joyX = 0; self.joyY = 0;
+        self.input.moveX = 0; self.input.moveY = 0;
+        var k = knob(); if (k) k.style.transform = '';
+      };
+      var hit = function (e, sel) {
+        var t = e.target;
+        return (t && t.closest) ? t.closest(sel) : null;
+      };
+
+      host.addEventListener('pointerdown', function (e) {
+        var zone = hit(e, '#joyzone');
+        if (zone) {
+          e.preventDefault();
+          try { zone.setPointerCapture(e.pointerId); } catch (_) { }
           joyId = e.pointerId;
           var r = zone.getBoundingClientRect();
           cx = r.left + r.width / 2; cy = r.top + r.height / 2;
-          self.joyMove(e.clientX, e.clientY, cx, cy, R, knob);
-        });
-        zone.addEventListener('pointermove', function (e) {
-          if (e.pointerId !== joyId) return;
-          self.joyMove(e.clientX, e.clientY, cx, cy, R, knob);
-        });
-        var end = function (e) {
-          if (e.pointerId !== joyId) return;
-          joyId = null; self.input.moveX = 0; self.input.moveY = 0;
-          if (knob) knob.style.transform = '';
-        };
-        zone.addEventListener('pointerup', end);
-        zone.addEventListener('pointercancel', end);
-      }
-      var atk = document.getElementById('btn-atk');
-      if (atk) {
-        atk.addEventListener('pointerdown', function (e) { e.preventDefault(); self.input.attackHold = true; self.input.attack = true; });
-        var stopAtk = function () { self.input.attackHold = false; };
-        atk.addEventListener('pointerup', stopAtk);
-        atk.addEventListener('pointerleave', stopAtk);
-        atk.addEventListener('pointercancel', stopAtk);
-      }
-      var dash = document.getElementById('btn-dash');
-      if (dash) dash.addEventListener('pointerdown', function (e) { e.preventDefault(); self.input.dash = true; });
+          R = Math.max(36, r.width * 0.38);
+          self.joyMove(e.clientX, e.clientY, cx, cy, R, knob());
+          return;
+        }
+        var btn = hit(e, '#btn-atk, #btn-dash');
+        if (btn) {
+          e.preventDefault();
+          try { btn.setPointerCapture(e.pointerId); } catch (_) { }
+          if (btn.id === 'btn-atk') {
+            atkId = e.pointerId;
+            self.input.attackHold = true; self.input.attack = true;
+          } else {
+            self.input.dash = true;
+          }
+        }
+      });
+
+      host.addEventListener('pointermove', function (e) {
+        if (e.pointerId !== joyId) return;
+        e.preventDefault();
+        self.joyMove(e.clientX, e.clientY, cx, cy, R, knob());
+      });
+
+      var end = function (e) {
+        if (e.pointerId === joyId) resetJoy();
+        if (e.pointerId === atkId) { atkId = null; self.input.attackHold = false; }
+      };
+      host.addEventListener('pointerup', end);
+      host.addEventListener('pointercancel', end);
+      /* 화면 밖에서 손을 떼거나 창 포커스를 잃은 경우에도 조이스틱이 묶이지 않게 */
+      window.addEventListener('pointerup', end);
+      window.addEventListener('pointercancel', end);
+      window.addEventListener('blur', function () { resetJoy(); self.input.attackHold = false; });
+
       canvas.addEventListener('pointermove', function (e) {
         if (e.pointerType === 'touch') return;
         var pl = self.world && self.world.player;
@@ -155,11 +189,22 @@
       canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     },
 
+    /* 터치 UI를 터치 환경에서 강제로 보이게 한다 (화면 회전·해상도 변경 대응) */
+    syncTouchUI: function () {
+      var touchy = ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0 || window.innerWidth < 820;
+      if (UI) UI.isTouch = touchy;
+      var z = document.getElementById('joyzone');
+      var b = document.getElementById('touchbtns');
+      if (z && z.style) z.classList[touchy ? 'add' : 'remove']('on');
+      if (b) b.classList[touchy ? 'add' : 'remove']('on');
+    },
+
     joyMove: function (px, py, cx, cy, R, knob) {
       var dx = px - cx, dy = py - cy;
       var d = Math.hypot(dx, dy) || 1;
       var cl = Math.min(d, R);
       var nx = dx / d * cl / R, ny = dy / d * cl / R;
+      this.joyX = nx; this.joyY = ny;
       this.input.moveX = nx; this.input.moveY = ny;
       if (knob) knob.style.transform = 'translate(' + (nx * R) + 'px,' + (ny * R) + 'px)';
     },
@@ -256,6 +301,7 @@
       UI.renderSkillbar();
       this.bindSkillButtons();
       this.bindTouch();
+      if (this.syncTouchUI) this.syncTouchUI();
       this.autoHunt = false;
       if (world.kind === 'hunt' && world.zone) {
         var z = world.zone;
@@ -313,6 +359,11 @@
       }
       this.world = null;
       FX.reset();
+      this.joyX = 0; this.joyY = 0;
+      this.input.moveX = 0; this.input.moveY = 0;
+      this.input.attackHold = false;
+      var k = document.getElementById('joyknob');
+      if (k) k.style.transform = '';
       document.getElementById('bossbar') && document.getElementById('bossbar').classList.add('hidden');
       UI.show('lobby');
       UI.renderLobby();
@@ -437,9 +488,10 @@
       var mv = this.readMove();
       if (this.autoHunt && !pl.dead) {
         var ai = this.autoAI(world, pl);
-        mv = ai.move;
+        /* 사용자가 직접 이동 입력(키보드·조이스틱)을 주면 수동 이동 우선 */
         if (ai.attack) this.input.attack = true;
         if (ai.skill >= 0) this.input.skills[ai.skill] = true;
+        if (!this.isManualMove(mv)) mv = ai.move || { x: 0, y: 0 };
       }
       this.input.moveX = mv.x; this.input.moveY = mv.y;
       if (this.input.attackHold && pl.atkCd <= 0) this.input.attack = true;

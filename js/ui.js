@@ -814,8 +814,10 @@
       '<button class="tbtn atk" id="btn-atk">💥<span class="lbl">공격</span></button></div>';
     this.renderSkillbar();
     if (C.Game && C.Game.bindSkillButtons) C.Game.bindSkillButtons();
-    this.isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || window.innerWidth < 820;
-    if (this.isTouch) {
+    this.isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0 ||
+      (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || window.innerWidth < 820;
+    if (C.Game && C.Game.syncTouchUI) C.Game.syncTouchUI();
+    else if (this.isTouch) {
       document.getElementById('joyzone').classList.add('on');
       document.getElementById('touchbtns').classList.add('on');
     }
