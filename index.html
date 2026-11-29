@@ -1,147 +1,78 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>크로노 RPG — 준비 중</title>
-<meta name="description" content="크로노 RPG 준비 중. 곧 오픈합니다." />
-<meta name="theme-color" content="#12100e" />
-<meta property="og:title" content="크로노 RPG — 준비 중" />
-<meta property="og:description" content="크로노 RPG 준비 중 · 곧 오픈합니다!" />
-<meta property="og:type" content="website" />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%B2%3C/text%3E%3C/svg%3E" />
-<style>
-  :root {
-    --bg: #12100e;
-    --bg-2: #1b1713;
-    --ink: #f3ece1;
-    --ink-dim: #a99e8d;
-    --gold: #e3b567;
-    --gold-dim: #8a6c35;
-    --line: #33291e;
-  }
-  * { box-sizing: border-box; }
-  html, body { height: 100%; }
-  body {
-    margin: 0;
-    min-height: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 32px 20px;
-    background:
-      radial-gradient(1200px 700px at 50% -10%, #2a2118 0%, transparent 60%),
-      radial-gradient(900px 600px at 50% 120%, #1d2418 0%, transparent 55%),
-      var(--bg);
-    color: var(--ink);
-    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR",
-      system-ui, -apple-system, "Segoe UI", sans-serif;
-    line-height: 1.65;
-    -webkit-font-smoothing: antialiased;
-    text-align: center;
-  }
-  main {
-    width: 100%;
-    max-width: 620px;
-    padding: 44px 28px 38px;
-    border: 1px solid var(--line);
-    border-radius: 20px;
-    background: linear-gradient(180deg, rgba(43, 35, 26, .92), rgba(22, 19, 16, .96));
-    box-shadow: 0 30px 70px -30px rgba(0, 0, 0, .9), inset 0 1px 0 rgba(255, 236, 200, .06);
-  }
-  .crest {
-    width: 56px; height: 56px;
-    margin: 0 auto 18px;
-    border: 1px solid var(--gold-dim);
-    border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 26px;
-    background: radial-gradient(circle at 50% 35%, #3a2f22, #1a1611);
-    box-shadow: 0 0 0 4px rgba(227, 181, 103, .05);
-  }
-  .eyebrow {
-    margin: 0 0 14px;
-    font-size: 12px;
-    letter-spacing: .22em;
-    text-transform: uppercase;
-    color: var(--gold);
-  }
-  h1 {
-    margin: 0;
-    font-size: clamp(21px, 5.2vw, 29px);
-    font-weight: 700;
-    letter-spacing: -.01em;
-    line-height: 1.45;
-    text-wrap: balance;
-  }
-  h1 .title { color: var(--gold); }
-  .divider {
-    display: flex; align-items: center; justify-content: center; gap: 12px;
-    margin: 22px 0 20px;
-    color: var(--gold-dim);
-  }
-  .divider::before, .divider::after {
-    content: ""; height: 1px; width: 64px;
-    background: linear-gradient(90deg, transparent, var(--line), transparent);
-  }
-  .divider span { font-size: 12px; }
-  .lead {
-    margin: 0 0 6px;
-    font-size: clamp(15px, 3.6vw, 17px);
-    color: var(--ink);
-  }
-  .sub {
-    margin: 0;
-    font-size: 14px;
-    color: var(--ink-dim);
-  }
-  .status {
-    display: inline-flex; align-items: center; gap: 8px;
-    margin-top: 26px;
-    padding: 8px 16px;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    font-size: 13px;
-    color: var(--ink-dim);
-    background: rgba(0, 0, 0, .25);
-  }
-  .dot {
-    width: 7px; height: 7px; border-radius: 50%;
-    background: var(--gold);
-    box-shadow: 0 0 0 0 rgba(227, 181, 103, .6);
-    animation: pulse 2.4s ease-out infinite;
-  }
-  @keyframes pulse {
-    0%   { box-shadow: 0 0 0 0 rgba(227, 181, 103, .5); }
-    70%  { box-shadow: 0 0 0 9px rgba(227, 181, 103, 0); }
-    100% { box-shadow: 0 0 0 0 rgba(227, 181, 103, 0); }
-  }
-  footer {
-    margin-top: 30px;
-    padding-top: 18px;
-    border-top: 1px solid var(--line);
-    font-size: 12px;
-    color: #6f6656;
-    letter-spacing: .04em;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .dot { animation: none; }
-  }
-</style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#070a12">
+<meta name="description" content="크로노 RPG — 브라우저에서 바로 즐기는 강화 액션 RPG">
+<title>크로노 RPG</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0f1a'/%3E%3Cpath d='M20 52 L40 20' stroke='%23c98a4b' stroke-width='9' stroke-linecap='round'/%3E%3Ccircle cx='43' cy='16' r='9' fill='%23c98a4b'/%3E%3Cpath d='M40 20 L46 8' stroke='%23f2c14e' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
-  <main>
-    <div class="crest" aria-hidden="true">🌲</div>
-    <p class="eyebrow">Chrono RPG</p>
-    <h1>
-      <span class="title">크로노 RPG</span><br />
-      준비 중 · 곧 오픈합니다!
-    </h1>
-    <div class="divider"><span>✦</span></div>
-    <p class="lead">지금은 서버를 다듬고 있는 중이에요.</p>
-    <p class="sub">오픈 소식은 이 주소에서 가장 먼저 알려드립니다.</p>
-    <div class="status"><span class="dot" aria-hidden="true"></span>준비 중</div>
-    <footer>solgangrpg.kro.kr</footer>
-  </main>
+<div id="app">
+
+  <!-- ══════════ 로그인 ══════════ -->
+  <section class="screen active" id="scr-login">
+    <canvas id="bg-login" class="bg-canvas" aria-hidden="true"></canvas>
+    <div class="login-layout">
+      <div class="title-block">
+        <div class="title-kicker">CHRONO RPG</div>
+        <h1 class="title-main">크로노<br>RPG</h1>
+        <p class="title-sub">시간의 균열을 넘어 세계의 끝까지.<br>단련하고, 깨뜨리고, 다시 태어나라.</p>
+        <div class="title-chips">
+          <span>무한 강화</span><span>히든 직업</span><span>크로노 회귀</span>
+        </div>
+      </div>
+      <div class="panel auth-panel" id="auth-panel"></div>
+    </div>
+    <div class="login-foot">서버 없는 정적 웹 · 계정과 세이브는 이 브라우저에만 저장됩니다</div>
+  </section>
+
+  <!-- ══════════ 캐릭터 슬롯 ══════════ -->
+  <section class="screen" id="scr-slots">
+    <div class="bg-grid" aria-hidden="true"></div>
+    <header class="page-top">
+      <button class="btn btn-ghost btn-sm" id="slots-logout">로그아웃</button>
+      <div class="page-title" id="slots-title">캐릭터 선택</div>
+      <div class="page-user" id="slots-user"></div>
+    </header>
+    <main class="slots-wrap" id="slots-wrap"></main>
+  </section>
+
+  <!-- ══════════ 로비 ══════════ -->
+  <section class="screen" id="scr-lobby">
+    <div class="bg-grid" aria-hidden="true"></div>
+    <canvas id="bg-lobby" class="lobby-glow" aria-hidden="true"></canvas>
+    <header class="lobby-top" id="lobby-top"></header>
+    <main class="lobby-main" id="lobby-main"></main>
+  </section>
+
+  <!-- ══════════ 전투 ══════════ -->
+  <section class="screen" id="scr-game">
+    <canvas id="game"></canvas>
+    <div id="hud" class="hud"></div>
+    <div id="touch" class="touch-ui"></div>
+  </section>
+
+  <div id="modal-root" class="hidden"></div>
+  <div id="toasts" class="toasts"></div>
+</div>
+
+<script src="js/util.js"></script>
+<script src="js/data.js"></script>
+<script src="js/weapons.js"></script>
+<script src="js/bosses.js"></script>
+<script src="js/guild.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/world.js"></script>
+<script src="js/entities.js"></script>
+<script src="js/ally.js"></script>
+<script src="js/enhance.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/panels.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/game.js"></script>
 </body>
 </html>
