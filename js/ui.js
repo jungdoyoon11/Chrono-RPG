@@ -18,6 +18,9 @@
     this.buildLogin();
     this.buildTutorialHost();
     var self = this;
+    /* 캐릭터 선택 화면의 로그아웃 버튼 (index.html 정적 요소 — 리스너 누락 보완) */
+    var slotsLogout = document.getElementById('slots-logout');
+    if (slotsLogout) slotsLogout.addEventListener('click', function () { self.logout(); });
     C.bus.on('levelup', function (d) { self.renderLobbyIf(); });
     C.bus.on('promote:ready', function () {
       if (C.Game.player) self.toast('전직이 가능합니다! 로비에서 확인하세요.', 'gold');

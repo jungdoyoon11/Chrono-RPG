@@ -278,16 +278,50 @@
       }
     },
 
+    /* 로그아웃: 로컬 세션은 즉시 정리하고, 클라우드 플러시·서버 토큰 정리는
+       완료/실패/800ms 타임아웃 중 먼저 오는 쪽에서 처리한다. */
     logout: function () {
       var self = this;
-      var p = this.flushCloud();
-      var finish = function () {
-        self.session = null;
-        U.store.del(SESSION_KEY);
-        if (C.Net && C.Net.online) C.Net.logout();
-        if (C.Multi && C.Multi.room) C.Multi.leaveRoom();
+      var p = null;
+      try { p = this.flushCloud(); } catch (e) { p = null; }
+
+      /* 로컬 세션 즉시 정리 (동기) */
+      this._cloudPending = null;
+      clearTimeout(this._cloudTimer);
+      this.session = null;
+      U.store.del(SESSION_KEY);
+      if (C.Multi && C.Multi.leaveRoom && C.Multi.room) {
+        try { C.Multi.leaveRoom(); } catch (e2) { }
+      }
+
+      /* 서버 토큰 정리 (완료 · 실패 · 타임아웃 중 먼저 오는 쪽) */
+      var netDone = false;
+      var finishNet = function () {
+        if (netDone) return;
+        netDone = true;
+        try {
+          if (C.Net && typeof C.Net.logout === 'function') {
+            var r = C.Net.logout();
+            if (r && typeof r.then === 'function') {
+              r.then(function () { }, function () { if (C.Net.clearToken) C.Net.clearToken(); });
+            }
+          } else if (C.Net && C.Net.clearToken) {
+            C.Net.clearToken();
+          }
+        } catch (e3) {
+          if (C.Net && C.Net.clearToken) { try { C.Net.clearToken(); } catch (e4) { } }
+        }
       };
-      if (p && p.then) p.then(finish); else finish();
+      var timer = setTimeout(finishNet, 800);
+      if (p && typeof p.then === 'function') {
+        p.then(
+          function () { clearTimeout(timer); finishNet(); },
+          function () { clearTimeout(timer); finishNet(); }
+        );
+      } else {
+        clearTimeout(timer);
+        finishNet();
+      }
     },
 
     slots: function () {
