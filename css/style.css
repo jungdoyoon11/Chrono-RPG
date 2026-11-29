@@ -845,3 +845,98 @@ select.input option{background:#101a2c;color:#e9effc}
   .lobby-top{padding:8px 12px;flex-wrap:nowrap;gap:8px}
   .lt-char{min-width:0}
 }
+
+/* ================= v2 · 서버 상태 / 클라우드 ================= */
+.net-banner{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:120;display:flex;align-items:center;gap:8px;
+  padding:9px 16px;border-radius:999px;background:rgba(10,16,28,.94);border:1px solid var(--line2);color:#d6e2f7;
+  font-size:12.5px;font-weight:700;box-shadow:0 10px 30px rgba(0,0,0,.55);backdrop-filter:blur(8px);max-width:94vw}
+.net-banner.on{border-color:rgba(255,209,102,.5)}
+.net-banner.ok{border-color:rgba(125,255,176,.45)}
+.spinner{width:12px;height:12px;border-radius:50%;border:2px solid rgba(255,209,102,.35);border-top-color:#ffd166;
+  animation:spin .8s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.net-status{margin-top:12px;display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:11.5px;color:#9fb0cf}
+.net-status .dot{width:8px;height:8px;border-radius:50%;background:#5a6a86}
+.net-status.online .dot{background:#7dffb0;box-shadow:0 0 8px rgba(125,255,176,.8)}
+.net-status.connecting .dot{background:#ffd166;box-shadow:0 0 8px rgba(255,209,102,.8)}
+.net-status.offline .dot{background:#8fa0c0}
+.net-status b{color:#dbe7fb;font-weight:800}
+.net-status .ns-desc{font-size:10.5px;color:#7d8aa8;line-height:1.5;flex:1;min-width:120px}
+.cloud-badge{font-size:10.5px;padding:4px 8px;border-radius:999px;border:1px solid var(--line2);color:#9df3c8;
+  background:rgba(6,12,20,.6);white-space:nowrap}
+.cloud-badge.saving{color:#ffd166}
+.cloud-badge.error{color:#ff9aa3}
+.cloud-badge.off{color:#8fa0c0}
+
+/* ================= v2 · 멀티 HUD ================= */
+.multi-hud{position:absolute;top:62px;right:12px;width:218px;padding:9px 10px;border-radius:12px;
+  background:rgba(5,9,16,.78);border:1px solid var(--line2);backdrop-filter:blur(6px);font-size:11px;z-index:7}
+.multi-hud.hidden{display:none}
+.mp-head{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.mp-code{font-weight:900;letter-spacing:.14em;color:#8fe8ff;background:rgba(92,225,255,.12);
+  border:1px solid rgba(92,225,255,.35);padding:2px 7px;border-radius:6px}
+.mp-mode{font-size:10px;color:#c5d4ef;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mp-count{font-size:10px;color:#ffd166;font-weight:800}
+.mp-boss{font-size:10px;color:#ff9aa3;margin-bottom:5px}
+.mp-list{display:flex;flex-direction:column;gap:3px}
+.mp-list.full{gap:5px}
+.mp-row{display:flex;align-items:center;gap:5px;padding:3px 4px;border-radius:6px;background:rgba(255,255,255,.03)}
+.mp-row.me{background:rgba(92,225,255,.10)}
+.mp-ico{font-size:11px}
+.mp-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#dbe7fb}
+.mp-lv{font-size:9.5px;color:#9fb0cf}
+.mp-hpbar{width:36px;height:4px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+.mp-hpbar i{display:block;height:100%;background:linear-gradient(90deg,#7dffb0,#39c47e)}
+.multibar{position:absolute;top:106px;left:12px;display:flex;gap:6px;z-index:7}
+.multibar.hidden{display:none}
+.multi-chatlog{position:absolute;left:12px;bottom:188px;width:min(320px,46vw);max-height:132px;overflow:hidden;
+  display:flex;flex-direction:column;justify-content:flex-end;gap:2px;font-size:11.5px;z-index:7;pointer-events:none}
+.multi-chatlog.hidden{display:none}
+.cl-row{background:rgba(4,8,16,.62);border-radius:6px;padding:3px 7px;color:#dbe7fb}
+.cl-row b{color:#8fe8ff;margin-right:4px}
+.cl-sys{color:#9fb0cf;font-size:10.5px;padding:1px 6px}
+.chatbar{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);display:flex;gap:6px;width:min(520px,92vw);
+  z-index:9;background:rgba(6,12,22,.94);padding:8px;border-radius:12px;border:1px solid var(--line2)}
+.chatbar.hidden{display:none}
+.chatbar .input{flex:1}
+.emojibar{position:absolute;left:12px;top:150px;display:flex;gap:5px;padding:7px;border-radius:10px;
+  background:rgba(6,12,22,.94);border:1px solid var(--line2);z-index:9}
+.emojibar.hidden{display:none}
+.emo-btn{width:34px;height:34px;border-radius:8px;background:rgba(255,255,255,.06);border:1px solid var(--line2);font-size:18px}
+
+/* ================= v2 · 멀티 로비 모달 ================= */
+.mp-status{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:11.5px;color:#9fb0cf;
+  border:1px solid var(--line2);border-radius:10px;padding:8px 10px;background:rgba(255,255,255,.02)}
+.mp-status .dot{width:8px;height:8px;border-radius:50%}
+.mp-status b{color:#dbe7fb}
+.mp-status .dim{font-size:10.5px;color:#7d8aa8;flex:1;min-width:140px}
+.mp-rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(238px,1fr));gap:9px}
+.mp-roomcard{border:1px solid var(--line2);border-radius:12px;padding:10px 11px;background:rgba(255,255,255,.025)}
+.mp-rc-top{display:flex;align-items:center;gap:6px;justify-content:space-between;font-size:13px}
+.mp-rc-mid{font-size:10.5px;color:#9fb0cf;margin:5px 0}
+.mp-rc-code{color:#8fe8ff;letter-spacing:.1em}
+.mp-rc-bot{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
+.mp-rc-bot .btn{margin-left:auto}
+.mp-roombox{text-align:center;padding:14px;border-radius:14px;border:1px dashed rgba(92,225,255,.35);
+  background:rgba(92,225,255,.05);margin:12px 0}
+.mp-bigcode{font-size:34px;font-weight:900;letter-spacing:.24em;color:#8fe8ff;line-height:1.2}
+.mp-offline{border:1px dashed var(--line2);border-radius:12px;padding:14px;text-align:center;color:#9fb0cf;font-size:12px;line-height:1.7}
+.mp-offline b{color:#dbe7fb;display:block;margin-bottom:4px}
+.mp-offline code{background:#131b2b;padding:1px 5px;border-radius:4px;color:#8fe8ff}
+
+/* ================= v2 · GM 유저 목록 ================= */
+.gm-users{display:flex;flex-direction:column;gap:8px;max-height:340px;overflow:auto;padding-right:2px}
+.gm-user{border:1px solid var(--line2);border-radius:10px;padding:8px 10px;background:rgba(255,255,255,.02)}
+.gmu-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:#e6eefc}
+.gmu-slots{font-size:10.5px;color:#9fb0cf;margin:4px 0}
+.gmu-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:5px}
+
+@media (max-width:640px){
+  .multi-hud{width:170px;top:66px;font-size:10px;padding:7px 8px}
+  .mp-hpbar{width:26px}
+  .multi-chatlog{bottom:170px;max-height:96px;font-size:10.5px}
+  .multibar{top:98px}
+  .emojibar{top:142px}
+  .mp-bigcode{font-size:26px}
+  .mp-rooms{grid-template-columns:1fr}
+}

@@ -850,12 +850,43 @@
 
       sec('튜토리얼', '🎓',
         '<div style="display:flex;gap:6px"><button class="btn btn-ghost btn-sm" onclick="C.GM.skipTutorial()">튜토리얼 스킵</button>' +
-        '<button class="btn btn-ghost btn-sm" onclick="C.GM.resetTutorial()">튜토리얼 초기화</button></div>');
+        '<button class="btn btn-ghost btn-sm" onclick="C.GM.resetTutorial()">튜토리얼 초기화</button></div>') +
+
+      sec('온라인 유저 관리', '👥',
+        '<p class="tiny dim" style="line-height:1.6;margin-bottom:8px">서버에 가입된 계정 목록입니다. <b>기본 리셋</b>은 비밀번호를 <code>&lt;아이디&gt;1234!!</code> 규칙으로 즉시 초기화하고, 필요하면 직접 입력한 비밀번호로도 바꿀 수 있습니다.</p>' +
+        '<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap">' +
+        '<button class="btn btn-ghost btn-sm" onclick="C.GM.loadUsers()">🔄 유저 목록 불러오기</button>' +
+        '<span class="tiny dim" id="gm-user-note">' + (C.Net && C.Net.online ? '' : '오프라인 모드 — 서버 연결 후 사용할 수 있습니다.') + '</span></div>' +
+        '<div id="gm-user-list">' + (this.gmUsersHtml ? this.gmUsersHtml() : '') + '</div>');
 
     return {
       body: html,
       footer: '<button class="btn btn-ghost" onclick="C.UI.close()">닫기</button><button class="btn btn-primary" onclick="C.UI.toast(\'GM 변경사항이 적용되었습니다.\',\'violet\')">확인</button>'
     };
+  };
+
+  /* ══════════════════ GM · 온라인 유저 목록 ══════════════════ */
+  UI.gmUsersHtml = function () {
+    var list = (C.GM && C.GM._users) || null;
+    if (!list) return '<p class="tiny dim">목록을 불러오지 않았습니다.</p>';
+    if (!list.length) return '<p class="tiny dim">표시할 계정이 없습니다.</p>';
+    return '<div class="gm-users">' + list.map(function (u) {
+      var slots = (u.slots || []).map(function (s, i) {
+        return s ? ('S' + (i + 1) + ' ' + s.name + ' Lv.' + s.level) : null;
+      }).filter(Boolean).join(' · ') || '캐릭터 없음';
+      var last = u.lastLogin ? new Date(u.lastLogin).toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+      return '<div class="gm-user">' +
+        '<div class="gmu-top"><b>@' + U.esc(u.username) + '</b>' +
+        '<span class="tag ' + (u.role === 'admin' ? 'violet' : 'dim') + '">' + (u.role === 'admin' ? 'ADMIN' : 'USER') + '</span>' +
+        (u.online ? '<span class="tag green">접속 중' + (u.room ? ' · ' + U.esc(u.room) : '') + '</span>' : '') +
+        '<span class="tiny dim">' + U.esc(u.nickname || '') + ' · 슬롯 ' + (u.slotCount || 0) + '/3 · 최근 ' + last + '</span></div>' +
+        '<div class="gmu-slots">' + U.esc(slots) + '</div>' +
+        '<div class="gmu-actions">' +
+        '<button class="btn btn-ghost btn-sm" onclick="C.GM.resetUserPassword(\'' + U.esc(u.username) + '\', true)">🔑 기본 리셋 (' + U.esc(u.username) + '1234!!)</button>' +
+        '<input class="input" id="gm-pw-' + U.esc(u.username) + '" placeholder="직접 입력할 임시 비밀번호" style="max-width:200px;padding:6px 8px">' +
+        '<button class="btn btn-danger btn-sm" onclick="C.GM.resetUserPassword(\'' + U.esc(u.username) + '\', false)">초기화</button>' +
+        '</div></div>';
+    }).join('') + '</div>';
   };
 
   /* ══════════════════ 결과 ══════════════════ */

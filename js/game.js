@@ -11,8 +11,8 @@
 
   var Game = (C.Game = {
     player: null, slot: 0, world: null, screen: 'login',
-    input: { moveX: 0, moveY: 0, attack: false, attackHold: false, dash: false, skills: [false, false, false, false, false], aimX: 0, aimY: 0, aimActive: false },
-    keys: {}, joyX: 0, joyY: 0, autoHunt: false, lastBossId: null, paused: false, fps: 0,
+    input: { moveX: 0, moveY: 0, joyX: 0, joyY: 0, keyX: 0, keyY: 0, manual: false, attack: false, attackHold: false, dash: false, skills: [false, false, false, false, false], aimX: 0, aimY: 0, aimActive: false },
+    keys: {}, autoHunt: false, lastBossId: null, paused: false, fps: 0,
     init: function () {
       canvas = document.getElementById('game');
       ctx = canvas.getContext('2d');
@@ -22,19 +22,29 @@
       if (C.Guild) C.Guild.init();
       this.resize();
       var self = this;
-      window.addEventListener('resize', function () { self.resize(); });
+      window.addEventListener('resize', function () { self.resize(); self.syncTouchUI(); });
       window.addEventListener('keydown', function (e) { self.onKey(e, true); });
       window.addEventListener('keyup', function (e) { self.onKey(e, false); });
       this.bindTouch();
       UI.init();
-      C.Auth.init().then(function () {
+      var afterAuth = function () {
         var c = C.Auth.current();
         if (c && c.acc) {
           self.player = c.acc.chars && c.acc.chars[c.slot || 0];
           if (self.player) self.player = C.Auth.normalize(self.player);
           UI.show('slots');
         } else UI.show('login');
-      });
+      };
+      var bootAuth = function () {
+        C.Auth.init().then(function () {
+          if (C.Net && C.Net.online && C.Net.token) {
+            C.Auth.syncFromServer().then(afterAuth).catch(afterAuth);
+          } else afterAuth();
+        });
+      };
+      if (C.Net && C.Net.init) {
+        C.Net.init().then(bootAuth).catch(bootAuth);
+      } else bootAuth();
       C.Auth.ready = C.Auth.ready || Promise.resolve();
       this.patchCombat();
       requestAnimationFrame(function (t) { lastT = t; requestAnimationFrame(self.frame); });
@@ -56,7 +66,6 @@
         bgCanvas.style.width = vw + 'px';
         bgCanvas.style.height = vh + 'px';
       }
-      if (this.syncTouchUI) this.syncTouchUI();
     },
 
     setPlayer: function (p, slot) {
@@ -78,6 +87,14 @@
     /* ═══════ 입력 ═══════ */
     onKey: function (e, down) {
       var k = e.key;
+      var tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target && e.target.isContentEditable)) {
+        if (k === 'Escape') { if (UI.modalOpen) UI.close(); else if (C.Multi && C.Multi.closeChat) C.Multi.closeChat(); }
+        return;
+      }
+      if (down && (k === 'Enter' || k === 't' || k === 'T') && C.Multi && C.Multi.room && UI.screen === 'game' && !UI.modalOpen) {
+        e.preventDefault(); C.Multi.openChat(); return;
+      }
       var lower = k.length === 1 ? k.toLowerCase() : k;
       if ([' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].indexOf(k) >= 0) e.preventDefault();
       this.keys[lower] = down;
@@ -93,85 +110,105 @@
       if (k === '5') this.input.skills[4] = true;
     },
 
+    /* 키보드와 조이스틱을 분리해서 합산한다 (조이스틱이 키보드에 덮어씌워지지 않음) */
     readMove: function () {
-      var x = 0, y = 0;
-      if (this.keys['a'] || this.keys['arrowleft']) x -= 1;
-      if (this.keys['d'] || this.keys['arrowright']) x += 1;
-      if (this.keys['w'] || this.keys['arrowup']) y -= 1;
-      if (this.keys['s'] || this.keys['arrowdown']) y += 1;
-      /* 모바일 조이스틱 입력 합산 (키보드와 동시 사용 가능) */
-      x += this.joyX || 0;
-      y += this.joyY || 0;
-      var len = Math.hypot(x, y);
-      if (len > 1) { x /= len; y /= len; }
-      return { x: x, y: y };
+      var kx = 0, ky = 0;
+      if (this.keys['a'] || this.keys['arrowleft']) kx -= 1;
+      if (this.keys['d'] || this.keys['arrowright']) kx += 1;
+      if (this.keys['w'] || this.keys['arrowup']) ky -= 1;
+      if (this.keys['s'] || this.keys['arrowdown']) ky += 1;
+      var jx = this.input.joyX || 0, jy = this.input.joyY || 0;
+      this.input.keyX = kx; this.input.keyY = ky;
+      var x = kx + jx, y = ky + jy;
+      var l = Math.hypot(x, y);
+      if (l > 1) { x /= l; y /= l; }
+      var manual = (kx !== 0 || ky !== 0 || Math.hypot(jx, jy) > 0.14);
+      this.input.manual = manual;
+      return { x: x, y: y, kx: kx, ky: ky, jx: jx, jy: jy, manual: manual };
     },
 
-    isManualMove: function (mv) {
-      return Math.abs(mv.x) > 0.05 || Math.abs(mv.y) > 0.05;
+    /* 터치 UI 표시를 한 곳에서 관리 */
+    syncTouchUI: function () {
+      var touch = document.getElementById('touch');
+      if (!touch) return;
+      var isTouch = !!(C.UI && C.UI.isTouch) || ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+      var show = isTouch && C.UI && C.UI.screen === 'game';
+      touch.classList.toggle('on', show);
+      var joy = document.getElementById('joyzone');
+      var btns = document.getElementById('touchbtns');
+      if (joy) joy.classList.toggle('on', show);
+      if (btns) btns.classList.toggle('on', show);
+      var bar = document.getElementById('multibar');
+      if (bar) bar.classList.toggle('hidden', !(C.Multi && C.Multi.room));
     },
 
-    /* 터치 컨트롤 — #touch 에 이벤트 위임하여 HUD가 다시 그려져도 조작이 살아있게 한다 */
+    /* #touch 컨테이너에 한 번만 위임 등록 — HUD 재생성으로 조이스틱이 죽지 않는다 */
     bindTouch: function () {
+      if (this._touchBound) return;
       var self = this;
       var host = document.getElementById('touch');
-      if (!host || host.dataset.bound) return;
-      host.dataset.bound = '1';
-      var joyId = null, atkId = null, cx = 0, cy = 0, R = 56;
+      if (!host) return;
+      this._touchBound = true;
+      var joyId = null, cx = 0, cy = 0, R = 56;
       var knob = function () { return document.getElementById('joyknob'); };
-      var resetJoy = function () {
-        joyId = null;
-        self.joyX = 0; self.joyY = 0;
-        self.input.moveX = 0; self.input.moveY = 0;
-        var k = knob(); if (k) k.style.transform = '';
+      var zoneEl = function () { return document.getElementById('joyzone'); };
+
+      var startJoy = function (target, e) {
+        var r = target.getBoundingClientRect();
+        cx = r.left + r.width / 2; cy = r.top + r.height / 2;
+        joyId = e.pointerId;
+        try { host.setPointerCapture(e.pointerId); } catch (err) { }
+        self.joyMove(e.clientX, e.clientY, cx, cy, R, knob());
       };
-      var hit = function (e, sel) {
-        var t = e.target;
-        return (t && t.closest) ? t.closest(sel) : null;
+      var endJoy = function () {
+        joyId = null;
+        self.input.joyX = 0; self.input.joyY = 0;
+        var k = knob(); if (k) k.style.transform = '';
       };
 
       host.addEventListener('pointerdown', function (e) {
-        var zone = hit(e, '#joyzone');
-        if (zone) {
-          e.preventDefault();
-          try { zone.setPointerCapture(e.pointerId); } catch (_) { }
-          joyId = e.pointerId;
-          var r = zone.getBoundingClientRect();
-          cx = r.left + r.width / 2; cy = r.top + r.height / 2;
-          R = Math.max(36, r.width * 0.38);
-          self.joyMove(e.clientX, e.clientY, cx, cy, R, knob());
-          return;
-        }
-        var btn = hit(e, '#btn-atk, #btn-dash');
-        if (btn) {
-          e.preventDefault();
-          try { btn.setPointerCapture(e.pointerId); } catch (_) { }
-          if (btn.id === 'btn-atk') {
-            atkId = e.pointerId;
-            self.input.attackHold = true; self.input.attack = true;
-          } else {
-            self.input.dash = true;
-          }
-        }
-      });
+        var t = e.target && e.target.closest ? e.target.closest('[data-ctrl]') : null;
+        if (!t) return;
+        e.preventDefault();
+        var ctrl = t.getAttribute('data-ctrl');
+        if (ctrl === 'joy') { startJoy(t, e); return; }
+        if (ctrl === 'atk') { self.input.attackHold = true; self.input.attack = true; return; }
+        if (ctrl === 'dash') { self.input.dash = true; return; }
+        if (ctrl === 'skill') { self.castSlot(parseInt(t.getAttribute('data-slot'), 10) || 0); return; }
+      }, { passive: false });
 
       host.addEventListener('pointermove', function (e) {
-        if (e.pointerId !== joyId) return;
+        if (joyId === null || e.pointerId !== joyId) return;
         e.preventDefault();
         self.joyMove(e.clientX, e.clientY, cx, cy, R, knob());
+      }, { passive: false });
+
+      var stop = function (e) {
+        if (joyId !== null && e.pointerId === joyId) endJoy();
+        if (e.target && e.target.closest) {
+          var t = e.target.closest('[data-ctrl="atk"]');
+          if (t) self.input.attackHold = false;
+        }
+      };
+      host.addEventListener('pointerup', stop);
+      host.addEventListener('pointercancel', stop);
+      host.addEventListener('pointerleave', function (e) {
+        if (e.pointerType === 'mouse') self.input.attackHold = false;
       });
 
-      var end = function (e) {
-        if (e.pointerId === joyId) resetJoy();
-        if (e.pointerId === atkId) { atkId = null; self.input.attackHold = false; }
-      };
-      host.addEventListener('pointerup', end);
-      host.addEventListener('pointercancel', end);
-      /* 화면 밖에서 손을 떼거나 창 포커스를 잃은 경우에도 조이스틱이 묶이지 않게 */
-      window.addEventListener('pointerup', end);
-      window.addEventListener('pointercancel', end);
-      window.addEventListener('blur', function () { resetJoy(); self.input.attackHold = false; });
+      /* 스킬바(별도 레이어) 터치 위임 */
+      var hud = document.getElementById('hud');
+      if (hud && !hud.dataset.skillBound) {
+        hud.dataset.skillBound = '1';
+        hud.addEventListener('pointerdown', function (e) {
+          var t = e.target && e.target.closest ? e.target.closest('[data-skill]') : null;
+          if (!t) return;
+          e.preventDefault();
+          self.castSlot(parseInt(t.getAttribute('data-skill'), 10) || 0);
+        });
+      }
 
+      /* 마우스 조준 / 클릭 공격 */
       canvas.addEventListener('pointermove', function (e) {
         if (e.pointerType === 'touch') return;
         var pl = self.world && self.world.player;
@@ -189,23 +226,12 @@
       canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     },
 
-    /* 터치 UI를 터치 환경에서 강제로 보이게 한다 (화면 회전·해상도 변경 대응) */
-    syncTouchUI: function () {
-      var touchy = ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0 || window.innerWidth < 820;
-      if (UI) UI.isTouch = touchy;
-      var z = document.getElementById('joyzone');
-      var b = document.getElementById('touchbtns');
-      if (z && z.style) z.classList[touchy ? 'add' : 'remove']('on');
-      if (b) b.classList[touchy ? 'add' : 'remove']('on');
-    },
-
     joyMove: function (px, py, cx, cy, R, knob) {
       var dx = px - cx, dy = py - cy;
       var d = Math.hypot(dx, dy) || 1;
       var cl = Math.min(d, R);
       var nx = dx / d * cl / R, ny = dy / d * cl / R;
-      this.joyX = nx; this.joyY = ny;
-      this.input.moveX = nx; this.input.moveY = ny;
+      this.input.joyX = nx; this.input.joyY = ny;
       if (knob) knob.style.transform = 'translate(' + (nx * R) + 'px,' + (ny * R) + 'px)';
     },
 
@@ -301,7 +327,7 @@
       UI.renderSkillbar();
       this.bindSkillButtons();
       this.bindTouch();
-      if (this.syncTouchUI) this.syncTouchUI();
+      this.syncTouchUI();
       this.autoHunt = false;
       if (world.kind === 'hunt' && world.zone) {
         var z = world.zone;
@@ -325,6 +351,38 @@
     castSlot: function (i) {
       if (UI.modalOpen || !this.world) return;
       this.input.skills[i] = true;
+    },
+
+    /* ═══════ 멀티플레이 월드 ═══════ */
+    startMultiWorld: function (room) {
+      var p = this.player;
+      if (!p || !room) return;
+      var world;
+      if (room.mode === 'boss') {
+        var b = D.BMAP[room.bossId];
+        if (!b) { UI.toast('알 수 없는 보스입니다.', 'red'); return; }
+        this.lastBossId = room.bossId;
+        world = this.makeWorld('boss', null, b);
+        this.enterWorld(world);
+        C.Boss.spawn(world, b, world.w / 2, world.h * 0.3);
+        world.multiBoss = true;
+        if (room.boss) {
+          world.boss.hp = room.boss.hp;
+          world.boss.maxHp = room.boss.maxHp;
+          world.bossMaxHp = room.boss.maxHp;
+          if (room.boss.dead) world.boss.dead = true;
+        }
+        FX.text(world.w / 2, world.h * 0.3 - 150, b.name + ' 협동전!', b.color, { size: 28, life: 2.2 });
+      } else {
+        var z = D.ZONES.find(function (x) { return x.id === room.zoneId; }) || D.ZONES[0];
+        world = this.makeWorld('hunt', z, null);
+        this.enterWorld(world);
+        UI.toast(z.name + ' — 함께 사냥 중 (코드 ' + room.code + ')', 'green');
+      }
+      world.multi = true;
+      world.roomCode = room.code;
+      if (C.Multi) C.Multi.attach(world);
+      this.syncTouchUI();
     },
 
     startTutorialWorld: function () {
@@ -353,17 +411,17 @@
     },
 
     toLobby: function () {
-      if (this.world && this.world.player) {
+      if (this.world && this.world.player && this.player) {
         this.player.hp = this.world.player.hp;
         this.player.mp = this.world.player.mp;
       }
+      if (this.world && this.world.multi && C.Multi && C.Multi.room) {
+        C.Multi.leaveRoom({ fromWorld: true });
+      }
       this.world = null;
+      if (!this.player) { UI.show('login'); return; }
+      this.syncTouchUI();
       FX.reset();
-      this.joyX = 0; this.joyY = 0;
-      this.input.moveX = 0; this.input.moveY = 0;
-      this.input.attackHold = false;
-      var k = document.getElementById('joyknob');
-      if (k) k.style.transform = '';
       document.getElementById('bossbar') && document.getElementById('bossbar').classList.add('hidden');
       UI.show('lobby');
       UI.renderLobby();
@@ -484,16 +542,19 @@
       world.t += gdt;
       world.time += gdt;
 
-      /* 입력 */
+      /* 입력 — 키보드 + 조이스틱 합산, 자동사냥 중 수동 입력이 있으면 수동 우선 */
       var mv = this.readMove();
-      if (this.autoHunt && !pl.dead) {
+      var manual = mv.manual;
+      if (this.autoHunt && !pl.dead && !manual) {
         var ai = this.autoAI(world, pl);
-        /* 사용자가 직접 이동 입력(키보드·조이스틱)을 주면 수동 이동 우선 */
+        mv = ai.move;
+        this.input.moveX = ai.move.x; this.input.moveY = ai.move.y;
         if (ai.attack) this.input.attack = true;
         if (ai.skill >= 0) this.input.skills[ai.skill] = true;
-        if (!this.isManualMove(mv)) mv = ai.move || { x: 0, y: 0 };
+      } else {
+        this.input.moveX = mv.x; this.input.moveY = mv.y;
+        /* 수동 입력 우선: autoHunt 중이어도 AI 이동/공격/스킬을 쓰지 않는다 */
       }
-      this.input.moveX = mv.x; this.input.moveY = mv.y;
       if (this.input.attackHold && pl.atkCd <= 0) this.input.attack = true;
       var nowMs = performance.now();
       if (this.input.mouseT && nowMs - this.input.mouseT < 4000 && this.input.mouseX != null) {
@@ -502,8 +563,8 @@
         var wmy = cam0.y + (this.input.mouseY - vh / 2) / z0;
         var adx = wmx - pl.x, ady = wmy - (pl.y - 10);
         if (Math.hypot(adx, ady) > 8) { this.input.aimX = adx; this.input.aimY = ady; this.input.aimActive = true; }
-      } else if (Math.abs(mv.x) > 0.1 || Math.abs(mv.y) > 0.1) {
-        this.input.aimX = mv.x; this.input.aimY = mv.y; this.input.aimActive = true;
+      } else if (Math.abs(this.input.moveX) > 0.1 || Math.abs(this.input.moveY) > 0.1) {
+        this.input.aimX = this.input.moveX; this.input.aimY = this.input.moveY; this.input.aimActive = true;
       } else this.input.aimActive = false;
 
       var px = pl.x, py = pl.y;
@@ -587,6 +648,9 @@
         var o = world.orbs[oi];
         o.t += gdt;
       }
+
+      /* 멀티플레이: 위치 전송 · 원격 보간 · 핑 */
+      if (C.Multi && world.multi) C.Multi.tickWorld(gdt, world, pl);
 
       FX.update(gdt);
 
@@ -885,6 +949,9 @@
       /* 플레이어 */
       if (!pl.dead) C.Player.draw(ctx, pl);
 
+      /* 멀티 파티원 */
+      if (world.multi && C.Multi) C.Multi.drawWorld(ctx, world, world.t);
+
       /* 투사체 */
       for (var pi = 0; pi < world.projs.length; pi++) C.Proj.draw(ctx, world.projs[pi]);
 
@@ -1047,6 +1114,46 @@
       UI.tutRender();
       UI.toast('GM: 튜토리얼 초기화', 'violet');
       this._refresh();
+    },
+
+    /* ── 온라인 유저 관리 (서버 관리자 API) ── */
+    _users: null,
+    loadUsers: function () {
+      var self = this;
+      if (!C.Net || !C.Net.online) { UI.toast('서버에 연결되어 있지 않습니다.', 'red'); return; }
+      if (!C.Auth.isAdmin()) { UI.toast('관리자만 접근할 수 있습니다.', 'red'); return; }
+      var note = document.getElementById('gm-user-note');
+      if (note) note.textContent = '불러오는 중...';
+      C.Net.adminUsers().then(function (r) {
+        if (!r.ok) {
+          if (note) note.textContent = r.msg || '불러오기 실패';
+          UI.toast(r.msg || '유저 목록을 불러오지 못했습니다.', 'red');
+          return;
+        }
+        self._users = (r.data && r.data.users) || [];
+        var host = document.getElementById('gm-user-list');
+        if (host) host.innerHTML = UI.gmUsersHtml();
+        if (note) note.textContent = '총 ' + self._users.length + '명 · 서버 계정';
+        UI.toast('서버 유저 ' + self._users.length + '명을 불러왔습니다.', 'violet');
+      });
+    },
+    resetUserPassword: function (username, useDefault) {
+      var self = this;
+      if (!C.Net || !C.Net.online) { UI.toast('서버에 연결되어 있지 않습니다.', 'red'); return; }
+      if (!C.Auth.isAdmin()) { UI.toast('관리자만 접근할 수 있습니다.', 'red'); return; }
+      var el = document.getElementById('gem-pw-' + username) || document.getElementById('gm-pw-' + username);
+      var pw = useDefault ? C.Auth.defaultTempPassword(username) : (el ? (el.value || '').trim() : '');
+      if (!pw) { UI.toast('새 비밀번호를 입력하세요.', 'red'); return; }
+      if (pw.length < 4) { UI.toast('비밀번호는 4자 이상이어야 합니다.', 'red'); return; }
+      UI.toast('@' + username + ' 비밀번호 초기화 중...', 'dim');
+      C.sha256(pw).then(function (h) {
+        return C.Net.resetPassword(username, h);
+      }).then(function (r) {
+        if (!r.ok) { UI.toast(r.msg || '비밀번호 초기화 실패', 'red'); return; }
+        var revoked = (r.data && r.data.revokedSessions) || 0;
+        UI.toast('@' + username + ' → ' + U.esc(pw) + ' 로 초기화' + (revoked ? ' (기존 세션 ' + revoked + '개 해제)' : ''), 'violet');
+        self.loadUsers();
+      });
     }
   };
 

@@ -52,6 +52,7 @@
     if (name === 'game') this.buildHUD();
     if (name === 'slots') this.renderSlots();
     if (name === 'login') this.buildLogin();
+    if (C.Game && C.Game.syncTouchUI) C.Game.syncTouchUI();
   };
 
   /* ═════════ 로그인 ═════════ */
@@ -71,13 +72,52 @@
       '<div class="field"><label>아이디</label><input class="input" id="signup-user" maxlength="16" placeholder="영문/숫자 3~16자"></div>' +
       '<div class="field"><label>비밀번호</label><input class="input" id="signup-pass" type="password" placeholder="4자 이상"></div>' +
       '<div class="field"><label>비밀번호 확인</label><input class="input" id="signup-pass2" type="password" placeholder="다시 입력"></div>' +
+      '<div class="field"><label>닉네임 <span class="tiny dim">(표시 이름)</span></label><input class="input" id="signup-nick" maxlength="12" placeholder="예: 몽둥이왕"></div>' +
       '<div class="auth-msg" id="signup-msg"></div>' +
       '<button class="btn btn-primary btn-block btn-lg" onclick="C.UI.doSignup()">계정 만들기</button>' +
       '</div>' +
-      '<div class="auth-hint">계정과 세이브는 이 브라우저(localStorage)에만 저장됩니다.<br>비밀번호는 SHA-256으로 해시되어 보관됩니다.</div>' +
-      '<div class="auth-secure">🔒 ' + (C.Auth.hashing || 'SHA-256') + ' · 서버 전송 없음</div>';
+      '<div class="auth-hint" id="auth-hint"></div>' +
+      '<div class="auth-secure">🔒 ' + (C.Auth.hashing || 'SHA-256') + ' · 비밀번호는 해시로만 전송</div>' +
+      '<div class="net-status" id="net-status"></div>';
     var lp = document.getElementById('login-pass');
     if (lp) lp.addEventListener('keydown', function (e) { if (e.key === 'Enter') C.UI.doLogin(); });
+    this.netStatus();
+  };
+
+  /* 서버 연결 상태 표시 (로그인 화면 · 설정) */
+  UI.netStatus = function () {
+    var el = document.getElementById('net-status');
+    var hint = document.getElementById('auth-hint');
+    var st = (C.Net && C.Net.status) || 'offline';
+    var label = st === 'online' ? '온라인 모드' : st === 'connecting' ? '서버 연결 중...' : '오프라인 모드';
+    var desc = C.Net ? C.Net.describe() : '';
+    if (el) {
+      el.className = 'net-status ' + st;
+      el.innerHTML = '<span class="dot"></span><b>' + label + '</b><span class="ns-desc">' + U.esc(desc) + '</span>' +
+        (st !== 'online' ? '<button class="btn btn-ghost btn-sm" onclick="C.Net.retry().then(function(ok){C.UI.netStatus();C.UI.toast(ok?\'서버 연결됨 — 계정과 세이브가 클라우드에 동기화됩니다.\':\'연결 실패 — 오프라인 싱글 플레이\', ok?\'green\':\'dim\')})">재시도</button>' : '');
+    }
+    if (hint) {
+      hint.innerHTML = (st === 'online'
+        ? '계정과 세이브는 서버(<b style="color:#8fe8ff">클라우드</b>)에 저장되어 어디서나 이어서 플레이할 수 있습니다.<br>비밀번호는 SHA-256 해시로만 전송·보관됩니다.'
+        : '서버 미연결 — 계정과 세이브는 이 브라우저(localStorage)에만 저장됩니다.<br>서버가 연결되면 자동으로 클라우드에 동기화됩니다.');
+    }
+    var b = document.getElementById('net-banner');
+    if (b) {
+      b.className = 'net-banner ' + (st === 'connecting' ? 'on' : st === 'online' ? 'ok' : 'off');
+      if (st === 'connecting') { b.innerHTML = '<span class="spinner"></span> 서버 연결 중... <span class="tiny dim">Render 무료 플랜은 첫 접속에 최대 30초 걸릴 수 있습니다</span>'; b.style.display = 'flex'; }
+      else if (st === 'online') { b.style.display = 'flex'; b.innerHTML = '🟢 서버 연결됨 · 계정/세이브 클라우드 동기화'; setTimeout(function () { if (b && C.Net && C.Net.status === 'online') b.style.display = 'none'; }, 2600); }
+      else { b.style.display = 'flex'; b.innerHTML = '⚪ 오프라인 모드로 실행 중 <span class="tiny dim">· 싱글 플레이 모든 기능 사용 가능</span>'; setTimeout(function () { if (b && C.Net && C.Net.status !== 'online') b.style.display = 'none'; }, 3200); }
+    }
+  };
+
+  /* 클라우드 저장 배지 */
+  UI.cloudBadge = function (state) {
+    var el = document.getElementById('cloud-badge');
+    if (!el) return;
+    if (!C.Auth.isOnline()) { el.className = 'cloud-badge off'; el.textContent = '☁️ 오프라인'; el.title = '오프라인 — 이 브라우저에 저장'; return; }
+    el.className = 'cloud-badge ' + (state || 'saved');
+    el.textContent = state === 'saving' ? '☁️ 저장 중...' : state === 'error' ? '☁️ 저장 실패' : '☁️ 동기화됨';
+    el.title = state === 'saving' ? '클라우드에 저장하는 중' : '클라우드에 저장되었습니다';
   };
 
   UI.authTab = function (tab) {
@@ -99,22 +139,29 @@
     var u = document.getElementById('login-user').value;
     var p = document.getElementById('login-pass').value;
     if (!u || !p) { this.authMsg('auth-msg', '아이디와 비밀번호를 입력하세요.'); return; }
+    this.authMsg('auth-msg', '확인 중...', true);
     var res = await C.Auth.login(u, p);
     if (!res.ok) { this.authMsg('auth-msg', res.msg); C.Audio.play('error'); return; }
     C.Audio.init();
     C.Audio.play('ui');
+    this.authMsg('auth-msg', '');
     this.show('slots');
+    if (res.online) this.toast('서버 로그인 · 클라우드 세이브 동기화', 'green');
+    else this.toast('오프라인 로그인 (이 브라우저 저장)', 'dim');
   };
 
   UI.doSignup = async function () {
     var u = document.getElementById('signup-user').value;
     var p = document.getElementById('signup-pass').value;
     var p2 = document.getElementById('signup-pass2').value;
+    var nickEl = document.getElementById('signup-nick');
+    var nick = nickEl ? nickEl.value : '';
     if (p !== p2) { this.authMsg('signup-msg', '비밀번호가 일치하지 않습니다.'); return; }
-    var res = await C.Auth.signup(u, p);
+    var res = await C.Auth.signup(u, p, nick);
     if (!res.ok) { this.authMsg('signup-msg', res.msg); C.Audio.play('error'); return; }
     var lg = await C.Auth.login(u, p);
     if (lg.ok) { this.toast('계정이 생성되었습니다. 캐릭터를 만들어 주세요.', 'green'); this.show('slots'); }
+    else this.authMsg('signup-msg', lg.msg || '로그인 실패');
   };
 
   /* ═════════ 슬롯 ═════════ */
@@ -229,6 +276,8 @@
       '<div class="res-pill gold"><span class="ico">🪙</span>' + U.fmt(p.gold) + '</div>' +
       '<div class="res-pill stone"><span class="ico">💎</span>' + U.fmt(p.stones) + '</div>' +
       (p.rebirth.shards ? '<div class="res-pill shard"><span class="ico">🌌</span>' + U.fmt(p.rebirth.shards) + '</div>' : '') +
+      '<span class="cloud-badge" id="cloud-badge" title="클라우드 세이브">☁️</span>' +
+      '<button class="btn btn-ghost btn-sm" onclick="C.Multi.openLobby()">🌐 멀티</button>' +
       '<button class="btn btn-ghost btn-sm" onclick="C.UI.openShop()">상점</button>' +
       (C.Auth.isAdmin() ? '<button class="btn btn-sm" style="background:linear-gradient(180deg,#a77bff,#5c2ea8);border-color:#d4b7ff" onclick="C.UI.openGM()">GM</button>' : '') +
       '<button class="btn btn-icon" title="설정" onclick="C.UI.openSettings()">⚙️</button>' +
@@ -276,6 +325,7 @@
       '<div class="panel card">' +
       '<div class="card-h"><span class="ico">⚔️</span> 모험 <span class="line"></span><span class="tiny dim">' + (C.Game.autoHunt ? '자동 사냥 ON' : '') + '</span></div>' +
       '<div class="action-grid">' +
+      '<button class="action-btn violet" onclick="C.Multi.openLobby()"><span class="ab-ico">🌐</span><span class="ab-title">멀티 플레이</span><span class="ab-sub">방 만들기 · 코드 입장 · 보스 협동</span><span class="ab-tag tag ' + (C.Net && C.Net.online ? 'green' : 'dim') + '">' + (C.Net && C.Net.online ? '온라인' : '오프라인') + '</span></button>' +
       '<button class="action-btn" onclick="C.UI.openBossList()"><span class="ab-ico">🐉</span><span class="ab-title">보스 던전</span><span class="ab-sub">텔레그래프를 피해 처치하라</span><span class="ab-tag tag red">' + Object.keys(p.bosses || {}).length + ' / 11</span></button>' +
       '<button class="action-btn gold" onclick="C.UI.openForge()"><span class="ab-ico">🔥</span><span class="ab-title">대장간</span><span class="ab-sub">+0 → +99, 그리고 초월</span><span class="ab-tag tag gold">강화</span></button>' +
       '<button class="action-btn violet" onclick="C.UI.openCodex()"><span class="ab-ico">📖</span><span class="ab-title">도감</span><span class="ab-sub">직업 · 히든 · 몬스터 · 연대기</span><span class="ab-tag tag violet">기록</span></button>' +
@@ -317,6 +367,7 @@
 
     document.getElementById('lobby-main').innerHTML = html;
     this.tutRender();
+    this.cloudBadge();
     if (C.Game.updateLobbyPreview) C.Game.updateLobbyPreview();
   };
 
@@ -806,21 +857,31 @@
       '<div class="bh"><i id="boss-hp" style="width:100%"></i><div class="txt" id="boss-hptxt"></div></div></div>' +
       '<div class="hud-loot" id="hud-loot"></div>' +
       '<div class="danger-vignette" id="danger-vig"></div>' +
-      '<div class="hud-skillbar" id="skillbar"></div>';
+      '<div class="hud-skillbar" id="skillbar"></div>' +
+      '<div class="multi-hud hidden" id="multi-hud"></div>' +
+      '<div class="multi-chatlog hidden" id="multi-chatlog"></div>' +
+      '<div class="multibar hidden" id="multibar">' +
+      '<button class="hud-btn" title="채팅" onclick="C.Multi.openChat()">💬</button>' +
+      '<button class="hud-btn" title="이모지" onclick="C.Multi.toggleEmoji()">😀</button>' +
+      '<button class="hud-btn" title="방 정보" onclick="C.Multi.openLobby()">🌐</button>' +
+      '</div>' +
+      '<div class="chatbar hidden" id="chatbar"><input id="chat-input" class="input" maxlength="120" placeholder="메시지를 입력하고 Enter" ' +
+      'onkeydown="if(event.key===\'Enter\'){event.preventDefault();event.stopPropagation();C.Multi.sendChatInput()}else if(event.key===\'Escape\'){C.Multi.closeChat()}">' +
+      '<button class="btn btn-primary btn-sm" onclick="C.Multi.sendChatInput()">전송</button>' +
+      '<button class="btn btn-ghost btn-sm" onclick="C.Multi.closeChat()">✕</button></div>' +
+      '<div class="emojibar hidden" id="emojibar">' +
+      ['😀', '👍', '😆', '😭', '🔥', '❤️', '👏', '😱'].map(function (e) { return '<button class="emo-btn" onclick="C.Multi.sendEmoji(\'' + e + '\')">' + e + '</button>'; }).join('') +
+      '</div>';
     touch.innerHTML =
-      '<div class="joy-zone" id="joyzone"><div class="joy-knob" id="joyknob"></div></div>' +
+      '<div class="joy-zone" id="joyzone" data-ctrl="joy"><div class="joy-knob" id="joyknob"></div></div>' +
       '<div class="touch-btns" id="touchbtns">' +
-      '<button class="tbtn dash" id="btn-dash">⚡<span class="lbl">대시</span></button>' +
-      '<button class="tbtn atk" id="btn-atk">💥<span class="lbl">공격</span></button></div>';
+      '<button class="tbtn dash" id="btn-dash" data-ctrl="dash">⚡<span class="lbl">대시</span></button>' +
+      '<button class="tbtn atk" id="btn-atk" data-ctrl="atk">💥<span class="lbl">공격</span></button></div>';
     this.renderSkillbar();
     if (C.Game && C.Game.bindSkillButtons) C.Game.bindSkillButtons();
-    this.isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0 ||
-      (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || window.innerWidth < 820;
+    this.isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || window.innerWidth < 820;
     if (C.Game && C.Game.syncTouchUI) C.Game.syncTouchUI();
-    else if (this.isTouch) {
-      document.getElementById('joyzone').classList.add('on');
-      document.getElementById('touchbtns').classList.add('on');
-    }
+    if (C.Multi && C.Multi.room) C.Multi.renderHud();
   };
 
   UI.renderSkillbar = function () {
@@ -836,7 +897,7 @@
         continue;
       }
       var sk = D.SKILLS[id];
-      html += '<div class="slot-box' + (i === 4 ? ' unique' : '') + '" id="skill-' + i + '" title="' + sk.name + ': ' + sk.desc + '">' +
+      html += '<div class="slot-box' + (i === 4 ? ' unique' : '') + '" id="skill-' + i + '" data-skill="' + i + '" title="' + sk.name + ': ' + sk.desc + '">' +
         '<span class="key">' + (i + 1) + '</span><span>' + sk.icon + '</span>' +
         '<div class="cdmask" id="cd-' + i + '" style="display:none"></div>' +
         '<div class="cd" id="cdt-' + i + '" style="display:none"></div>' +

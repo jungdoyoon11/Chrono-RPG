@@ -26,7 +26,7 @@
       </div>
       <div class="panel auth-panel" id="auth-panel"></div>
     </div>
-    <div class="login-foot">서버 없는 정적 웹 · 계정과 세이브는 이 브라우저에만 저장됩니다</div>
+    <div class="login-foot" id="login-foot">온라인 서버 연결 시 계정·세이브가 클라우드에 동기화됩니다 · 미연결 시 이 브라우저에만 저장</div>
   </section>
 
   <!-- ══════════ 캐릭터 슬롯 ══════════ -->
@@ -57,8 +57,10 @@
 
   <div id="modal-root" class="hidden"></div>
   <div id="toasts" class="toasts"></div>
+  <div class="net-banner" id="net-banner" style="display:none"></div>
 </div>
 
+<script src="js/config.js"></script>
 <script src="js/util.js"></script>
 <script src="js/data.js"></script>
 <script src="js/weapons.js"></script>
@@ -70,8 +72,10 @@
 <script src="js/entities.js"></script>
 <script src="js/ally.js"></script>
 <script src="js/enhance.js"></script>
+<script src="js/net.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/panels.js"></script>
+<script src="js/multi.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/game.js"></script>
 </body>
