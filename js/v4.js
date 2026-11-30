@@ -546,7 +546,7 @@
   /* ══════════════════════════════════════════════
      5. 클랜(길드) 검색 · 태그 · 서버 연동
      ══════════════════════════════════════════════ */
-  var GX = (C.GuildX = { q: '', remote: [], _timer: 0, _seq: 0, loading: false });
+  var GX = (C.GuildX = { q: '', remote: [], _timer: 0, _seq: 0, loading: false, _lastFetchAt: 0, _syncedGuildId: null, showAll: false });
   var NPC_TAGS = { npc_steel: 'STEEL', npc_moon: 'MOON', npc_slime: 'SLIME', npc_chrono: 'CHRN' };
   GX.seedTags = function () {
     var gs = C.Guild.data && C.Guild.data.guilds;
@@ -617,6 +617,7 @@
   };
   GX.fetch = function () {
     if (!C.Net || !C.Net.online) return Promise.resolve([]);
+    GX._lastFetchAt = Date.now();
     var seq = ++GX._seq;
     GX.loading = true;
     return C.Net.api('/api/guilds?q=' + encodeURIComponent(GX.q || ''), null, 'GET').then(function (r) {
@@ -640,21 +641,54 @@
     UI.joinGuild(id);
     if (C.Net && C.Net.online && C.Net.token) C.Net.api('/api/guilds/join', { id: id }, 'POST');
   };
-  /* 다른 기기에서 로그인: 세이브에는 길드 id가 있지만 로컬 레지스트리에 없으면 서버 클랜 목록에서 복원 */
+  /* 다른 기기에서 로그인 / v2.1 오프라인 창설 / 등록 누락: 세이브의 길드 id를 서버 목록과 대조해
+     로컬에 없으면 복원하고, 서버에 없으면 자동 등록(POST /api/guilds) 후 목록을 다시 받아온다. */
   GX.restore = function (p) {
     p = p || P();
-    if (!p || !p.guild || !p.guild.id || C.Guild.guildOf(p) || GX._restoring === p.guild.id) return;
-    GX._restoring = p.guild.id;
+    if (!p || !p.guild || !p.guild.id) return;
     var gid = p.guild.id;
+    if (gid.indexOf('npc_') === 0) return;              /* NPC 길드는 서버 등록 대상 아님 */
+    if (GX._syncedGuildId === gid) return;              /* 이미 서버와 일치 확인 완료 */
+    if (GX._restoring === gid) return;                  /* 동시 실행 방지 */
     var gs = C.Guild.data.guilds;
-    gs[gid] = { id: gid, name: p.guild.name || '클랜', tag: p.guild.tag || '', emblem: p.guild.emblem || '🏰', xp: 0, created: Date.now(), npc: [], desc: '', remote: true };
-    if (!C.Net || !C.Net.online) return;
-    C.Net.api('/api/guilds', null, 'GET').then(function (r) {
-      var rg = r && r.ok && r.data && (r.data.guilds || []).find(function (g) { return g.id === gid; });
-      if (rg && gs[gid]) { gs[gid].name = rg.name; gs[gid].tag = rg.tag || ''; gs[gid].emblem = rg.emblem || '🏰'; gs[gid].desc = rg.desc || ''; gs[gid].xp = Math.max(gs[gid].xp || 0, ((rg.level || 1) - 1) * 200); }
+    var existed = !!C.Guild.guildOf(p);
+    /* 로컬 레지스트리에 없으면(다른 기기 로그인 등) 세이브 정보로 먼저 복원 */
+    if (!existed) {
+      gs[gid] = { id: gid, name: p.guild.name || '클랜', tag: p.guild.tag || '', emblem: p.guild.emblem || '🏰', xp: 0, created: Date.now(), npc: [], desc: '', remote: true };
       C.Guild.save();
-      if (UI.screen === 'lobby') UI.renderLobby();
-    }).catch(function () { });
+    }
+    if (!C.Net || !C.Net.online || !C.Net.token) return;
+    if (!/^g_[a-z0-9]{3,20}$/.test(gid)) return;         /* 서버 id 규격이 아니면 등록 불가 */
+    if (Date.now() - (GX._restoreAt || 0) < 3000) return; /* 3초 스로틀: lobby 렌더마다 호출 대비 */
+    GX._restoreAt = Date.now();
+    GX._restoring = gid;
+    var done = function () { GX._restoring = null; };
+    C.Net.api('/api/guilds', null, 'GET').then(function (r) {
+      if (!r || !r.ok || !r.data || !Array.isArray(r.data.guilds)) { done(); return; }
+      var rg = r.data.guilds.find(function (g) { return g.id === gid; });
+      if (rg) {
+        /* 서버에 이미 있음 → 이름/태그/레벨 동기화 */
+        if (gs[gid]) {
+          gs[gid].name = rg.name || gs[gid].name;
+          gs[gid].tag = rg.tag || gs[gid].tag || '';
+          gs[gid].emblem = rg.emblem || gs[gid].emblem || '🏰';
+          gs[gid].desc = rg.desc || gs[gid].desc || '';
+          gs[gid].xp = Math.max(gs[gid].xp || 0, ((rg.level || 1) - 1) * 200);
+        }
+        GX._syncedGuildId = gid;
+        C.Guild.save();
+        done();
+        if (UI.screen === 'lobby') UI.renderLobby();
+        return;
+      }
+      /* 서버에 없음 → 자동 등록 1회 */
+      var local = gs[gid] || C.Guild.guildOf(p);
+      if (!local) { done(); return; }
+      GX.register(local).then(function (rr) {
+        if (rr && rr.ok) GX._syncedGuildId = gid;
+        done();
+      }).catch(function () { done(); });
+    }).catch(function () { done(); });
   };
   var origRenderLobbyGX = UI.renderLobby;
   UI.renderLobby = function () { try { GX.restore(); } catch (e) { } return origRenderLobbyGX.apply(this, arguments); };
@@ -664,8 +698,9 @@
     var p = P();
     var out = origGuildBody.apply(this, arguments);
     if (!p) return out;
+    /* 가입 여부와 무관하게 창을 열 때마다 서버 클랜 목록 최신화 (1.5초 디바운스로 중복 호출 방지) */
+    if (C.Net && C.Net.online && Date.now() - (GX._lastFetchAt || 0) > 1500) GX.fetch();
     if (!C.Guild.guildOf(p)) {
-      if (!GX._fetched) { GX._fetched = true; GX.fetch(); }
       out.body = '<div class="account-box" style="border-color:rgba(167,123,255,.35)"><div class="ab-ico">🏰</div>' +
         '<div><div class="ab-name">클랜(길드)에 가입하세요</div><div class="ab-sub">길드 레벨이 오르면 모든 멤버에게 공격력·골드·경험치·드롭 버프가 적용됩니다.</div></div></div>' +
         GX.searchHtml() +
@@ -677,17 +712,26 @@
         '<button class="btn btn-primary" onclick="C.UI.createGuild()">창설</button></div>';
     } else {
       var g = C.Guild.guildOf(p);
-      out.body = GX.searchHtml() + (GX.q ? '<div id="guild-results" class="gx-inline">' + GX.listHtml() + '</div>' : '<div id="guild-results" class="gx-inline"></div>') +
+      out.body = GX.searchHtml() +
+        '<div class="gx-browse"><button class="btn btn-ghost btn-sm" onclick="C.GuildX.browseAll()">' + (GX.showAll ? '🙈 다른 클랜 접기' : '🌐 다른 클랜 전체 보기') + '</button></div>' +
+        (GX.q || GX.showAll ? '<div id="guild-results" class="gx-inline">' + GX.listHtml() + '</div>' : '<div id="guild-results" class="gx-inline"></div>') +
         (g.tag ? '<div class="tiny dim" style="margin:-4px 0 8px">내 클랜 태그 <span class="tag cyan">[' + U.esc(g.tag) + ']</span></div>' : '') + out.body;
+      if (GX.showAll && C.Net && C.Net.online && Date.now() - (GX._lastFetchAt || 0) > 1500) GX.fetch();
     }
     return out;
   };
-  /* 검색어가 비면 가입 상태의 인라인 결과는 숨김 */
+  /* 검색어가 비면 가입 상태의 인라인 결과는 숨김 ('전체 보기' 중에는 유지) */
   var origRender = GX.render;
   GX.render = function () {
     var p = P();
-    if (p && p.guild && !GX.q) { var host = document.getElementById('guild-results'); if (host) host.innerHTML = ''; var cnt = document.getElementById('guild-count'); if (cnt) cnt.textContent = ''; return; }
+    if (p && p.guild && !GX.q && !GX.showAll) { var host = document.getElementById('guild-results'); if (host) host.innerHTML = ''; var cnt = document.getElementById('guild-count'); if (cnt) cnt.textContent = ''; return; }
     origRender();
+  };
+  GX.browseAll = function () {
+    GX.showAll = !GX.showAll;
+    if (GX.showAll) GX.render();
+    if (GX.showAll && C.Net && C.Net.online && Date.now() - (GX._lastFetchAt || 0) > 1500) GX.fetch();
+    if (UI.screen === 'lobby' || UI.modalOpen) { try { UI.refresh(); } catch (e) { } }
   };
   var origCreateGuild = UI.createGuild;
   UI.createGuild = function () {
@@ -709,7 +753,11 @@
   GX.register = function (g) {
     if (!C.Net || !C.Net.online || !C.Net.token || !g) return Promise.resolve(null);
     return C.Net.api('/api/guilds', { id: g.id, name: g.name, tag: g.tag || '', emblem: g.emblem, desc: g.desc || '', level: C.Guild.levelOf(g), xp: g.xp || 0 }, 'POST').then(function (r) {
-      if (r && !r.ok && r.msg) UI.toast('서버 클랜 등록: ' + r.msg, 'dim');
+      if (r && r.ok) {
+        /* 창설/등록 성공 → 서버 목록을 즉시 다시 받아 다른 클랜까지 바로 노출 */
+        GX._syncedGuildId = g.id;
+        GX.fetch();
+      } else if (r && r.msg) UI.toast('서버 클랜 등록: ' + r.msg, 'dim');
       return r;
     });
   };
