@@ -800,7 +800,8 @@
       }
       c.globalAlpha = 1;
       C.Art.drawHero(c, cx, cy, 1, -0.2 + Math.sin(previewT * 1.2) * 0.05, w, ws.lv, ws.tr, {
-        t: previewT, walk: Math.sin(previewT * 2) * 0.12, scale: Math.min(2.5, rect.width / 88), jobId: p.jobId
+        t: previewT, walk: Math.sin(previewT * 2) * 0.12, scale: Math.min(2.5, rect.width / 88), jobId: p.jobId,
+        app: p.appearance || null
       });
 
     },

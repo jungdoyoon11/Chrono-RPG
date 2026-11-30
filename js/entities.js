@@ -264,6 +264,10 @@
 
     var col = Art.tierColor(lv, tr, weapon ? weapon.color : '#c98a4b');
     var job = D.JOBS[(opts.jobId || 'apprentice')] || D.JOBS.apprentice;
+    /* 커스터마이즈 외형 (opts.app 이 없으면 기존 기본 외형 그대로) */
+    var A = (!ghost && opts.app && C.Look && C.Look.resolve) ? C.Look.resolve(opts.app) : null;
+    var SKIN = A ? A.skin : '#f0c9a0';
+    if (A && Art.drawAuraBack) Art.drawAuraBack(ctx, A, t, col);
 
     /* 오라 링 */
     if (!ghost && (lv >= 20 || tr > 0)) {
@@ -284,7 +288,7 @@
       ctx.save();
       ctx.translate(9, -6);
       ctx.rotate(clubAngle);
-      ctx.strokeStyle = ghost ? opts.color : '#f0c9a0'; ctx.lineWidth = 4.2; ctx.lineCap = 'round';
+      ctx.strokeStyle = ghost ? opts.color : SKIN; ctx.lineWidth = 4.2; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(8, 0); ctx.stroke();
       ctx.translate(8, 0);
       if (!ghost) Art.drawWeapon(ctx, weapon || D.WMAP.wooden_club, lv, tr, { t: t, scale: 0.7 });
@@ -302,7 +306,9 @@
     ctx.beginPath(); ctx.ellipse(5 - legA * 0.6, 18, 5, 3, 0, 0, Math.PI * 2); ctx.fill();
 
     /* 망토 */
-    if (!ghost) {
+    if (A && Art.drawCape) {
+      Art.drawCape(ctx, A, t, opts.dash, job);
+    } else if (!ghost) {
       var cape = Math.sin(t * 4) * 2 + (opts.dash ? 6 : 0);
       ctx.fillStyle = U.hexA(job.color || '#5b4a8a', 0.55);
       ctx.beginPath(); ctx.moveTo(-7, -12);
@@ -312,8 +318,8 @@
 
     /* 몸통 */
     var bodyGrad = ctx.createLinearGradient(-8, -12, 8, 8);
-    bodyGrad.addColorStop(0, ghost ? opts.color : '#3d4f78');
-    bodyGrad.addColorStop(1, ghost ? opts.color : '#26324c');
+    bodyGrad.addColorStop(0, ghost ? opts.color : (A ? A.outfitColor : '#3d4f78'));
+    bodyGrad.addColorStop(1, ghost ? opts.color : (A ? A.outfitDark : '#26324c'));
     ctx.fillStyle = bodyGrad;
     ctx.beginPath();
     ctx.moveTo(-8, -10); ctx.quadraticCurveTo(0, -14, 8, -10);
@@ -321,6 +327,7 @@
     /* 벨트 */
     ctx.fillStyle = '#c9a24a'; ctx.fillRect(-7, 3, 14, 3);
     ctx.fillStyle = '#ffe9a3'; ctx.fillRect(-1.5, 2.5, 3.5, 4);
+    if (A && Art.drawOutfit) Art.drawOutfit(ctx, A, t, job);
 
     /* 어깨 */
     ctx.fillStyle = job.color || '#5b6a8f';
@@ -328,16 +335,22 @@
     ctx.beginPath(); ctx.ellipse(8, -8, 4.5, 4, -0.3, 0, Math.PI * 2); ctx.fill();
 
     /* 머리 */
-    ctx.fillStyle = ghost ? opts.color : '#f0c9a0';
+    ctx.fillStyle = ghost ? opts.color : SKIN;
     ctx.beginPath(); ctx.arc(1, -20, 9, 0, Math.PI * 2); ctx.fill();
     /* 헤어 */
+    if (A && Art.drawHair) {
+      Art.drawHair(ctx, A, t);
+    } else {
     ctx.fillStyle = ghost ? opts.color : '#2b2233';
     ctx.beginPath();
     ctx.arc(1, -22, 9, Math.PI, Math.PI * 2);
     ctx.lineTo(10, -20); ctx.quadraticCurveTo(4, -26, -8, -19); ctx.closePath(); ctx.fill();
     ctx.beginPath(); ctx.moveTo(-8, -22); ctx.lineTo(-13, -28); ctx.lineTo(-6, -27); ctx.closePath(); ctx.fill();
+    }
     /* 눈 */
-    if (!ghost) {
+    if (A && Art.drawEyes) {
+      Art.drawEyes(ctx, A, t);
+    } else if (!ghost) {
       ctx.fillStyle = '#1a2030';
       ctx.beginPath(); ctx.ellipse(4, -19, 1.5, 2.2, 0, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.ellipse(8, -19, 1.3, 2, 0, 0, Math.PI * 2); ctx.fill();
@@ -348,7 +361,7 @@
     if (opts.swing) drawWeaponArm();
 
     /* 왼팔 */
-    ctx.strokeStyle = ghost ? opts.color : '#f0c9a0'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.strokeStyle = ghost ? opts.color : SKIN; ctx.lineWidth = 4; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(-7, -6); ctx.lineTo(-11, 2 + Math.sin(t * 5) * 1.5); ctx.stroke();
 
     /* 강화 오라 파티클 */
@@ -361,6 +374,7 @@
         ctx.beginPath(); ctx.arc(Math.cos(a) * (16 + lv * 0.05), -12 + Math.sin(a * 1.3) * 14, 1.6 + (lv > 80 ? 1.4 : 0), 0, Math.PI * 2); ctx.fill();
       }
     }
+    if (A && Art.drawAuraFront) { ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; Art.drawAuraFront(ctx, A, t, col); }
     ctx.restore();
   };
 
@@ -1173,7 +1187,8 @@
     var dashing = pl.dashT > 0;
     if (pl.hitFlash > 0) { ctx.save(); ctx.globalAlpha = 0.5; }
     Art.drawHero(ctx, pl.x, pl.y, pl.facing, pl.clubAngle, w, ws.lv, ws.tr, {
-      t: pl.t, walk: pl.walk, dash: dashing, scale: pl.scale, jobId: pl.data.jobId, swing: pl.swing > 0
+      t: pl.t, walk: pl.walk, dash: dashing, scale: pl.scale, jobId: pl.data.jobId, swing: pl.swing > 0,
+      app: pl.data.appearance || null
     });
     if (pl.hitFlash > 0) ctx.restore();
     if (pl.iframe > 0 && pl.dashT <= 0) {

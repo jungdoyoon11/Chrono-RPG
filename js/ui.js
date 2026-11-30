@@ -641,7 +641,7 @@
         var ws = C.W.equippedState(p);
         c.translate(w * 0.72, h * 0.66);
         var sc = Math.min(5.4, h / 140);
-        C.Art.drawHero(c, 0, 0, 1, -0.25, C.W.equipped(p), ws.lv, ws.tr, { t: 1, walk: 0, scale: sc, jobId: p.jobId });
+        C.Art.drawHero(c, 0, 0, 1, -0.25, C.W.equipped(p), ws.lv, ws.tr, { t: 1, walk: 0, scale: sc, jobId: p.jobId, app: p.appearance || null });
       }
     }
     c.restore();
@@ -666,7 +666,7 @@
       var w = C.W.equipped(p), ws = C.W.getState ? C.W.equippedState(p) : C.W.state(p, p.weapon);
       ctx.translate(150, 210);
       ctx.scale(2.6, 2.6);
-      C.Art.drawHero(ctx, 0, 0, 1, -0.25, w, ws.lv, C.W.equippedState(p).tr, { t: 1, walk: 0, scale: 1, jobId: p.jobId });
+      C.Art.drawHero(ctx, 0, 0, 1, -0.25, w, ws.lv, C.W.equippedState(p).tr, { t: 1, walk: 0, scale: 1, jobId: p.jobId, app: p.appearance || null });
     } else {
       ctx.fillStyle = '#c3aaff'; ctx.font = '900 90px sans-serif'; ctx.textAlign = 'center';
       ctx.fillText(line.who === 'elder' ? '🧓' : '📖', 150, 180);

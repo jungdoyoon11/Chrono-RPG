@@ -99,28 +99,20 @@
   function saveAccounts(a) { return U.store.set(ACCOUNTS_KEY, a); }
 
   /* 기본 임시 비밀번호 규칙: <아이디>1234!! */
-  function defaultTempPassword(username) { return String(username || '') + '1234!!'; }
-
-  /* 저장 데이터 병합 — base(기본값) 위에 저장값(src)을 '덮어쓴다'.
-     U.deepMerge 는 target 에 기본값이 이미 있는 키(level·exp·gold·stones 등)를 채우지 못해
-     세이브가 항상 초기값으로 리셋되므로, 세이브 복원 전용 병합을 따로 둔다.
-     · src[k] 가 순수 객체(배열·null 제외)면 재귀 병합
-     · 그 외(원시값·배열·null)이고 src[k] !== undefined 면 target[k] = clone(src[k]) */
-  function mergeSaveData(target, src) {
-    if (!target || typeof target !== 'object') return target;
-    if (!src || typeof src !== 'object' || Array.isArray(src)) return target;
+  /* 세이브 정규화용: src 값이 target 을 우선 덮어쓴다 (중첩 객체는 재귀, 배열·원시값은 교체) */
+  function isPlainObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+  function deepAssign(target, src) {
+    if (!isPlainObj(src)) return target;
     Object.keys(src).forEach(function (k) {
       var v = src[k];
       if (v === undefined) return;
-      if (v !== null && typeof v === 'object' && !Array.isArray(v)) {
-        if (!target[k] || typeof target[k] !== 'object' || Array.isArray(target[k])) target[k] = {};
-        mergeSaveData(target[k], v);
-      } else {
-        target[k] = U.clone(v);
-      }
+      if (isPlainObj(v) && isPlainObj(target[k])) deepAssign(target[k], v);
+      else target[k] = (v && typeof v === 'object') ? JSON.parse(JSON.stringify(v)) : v;
     });
     return target;
   }
+
+  function defaultTempPassword(username) { return String(username || '') + '1234!!'; }
 
   var Auth = (C.Auth = {
     accounts: {},
@@ -482,7 +474,8 @@
     /* 세이브 정규화 */
     normalize: function (data) {
       var base = C.Prog.newPlayer((data && data.name) || '몽둥이꾼');
-      mergeSaveData(base, data || {});
+      /* 저장된 data 값이 기본값(base)을 덮어쓰도록 — U.deepMerge 는 빈 키만 채우므로 사용하지 않음 */
+      deepAssign(base, data || {});
       if (!base.weapons || !base.weapons.wooden_club) base.weapons = { wooden_club: { lv: 0, tr: 0, broken: false, best: 0 } };
       Object.keys(C.DATA.WMAP).forEach(function (id) {
         if (base.weaponOwned && base.weaponOwned[id] && !base.weapons[id]) base.weapons[id] = { lv: 0, tr: 0, broken: false, best: 0 };

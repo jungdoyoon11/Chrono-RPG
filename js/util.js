@@ -75,6 +75,21 @@
     });
     return target;
   };
+  /* 덮어쓰기 병합: src 값이 target 을 우선 덮어쓴다 (중첩 객체 재귀, 배열·원시값 교체, undefined 는 무시)
+     — U.deepMerge(빈 키만 채움)는 다른 사용처 호환을 위해 그대로 둔다 */
+  U.deepAssign = function (target, src) {
+    if (!src || typeof src !== 'object' || Array.isArray(src)) return target;
+    Object.keys(src).forEach(function (k) {
+      var v = src[k];
+      if (v === undefined) return;
+      if (v && typeof v === 'object' && !Array.isArray(v) && target[k] && typeof target[k] === 'object' && !Array.isArray(target[k])) {
+        U.deepAssign(target[k], v);
+      } else {
+        target[k] = (v && typeof v === 'object') ? U.clone(v) : v;
+      }
+    });
+    return target;
+  };
   U.hexA = function (hex, a) {
     if (!hex || hex[0] !== '#') return hex;
     var h = hex.slice(1);
@@ -99,7 +114,7 @@
   C.Settings = {
     key: 'chrono.settings.v1',
     data: { sound: true, music: false, particles: true, shake: true, autoHunt: false, damageNumbers: true, lowFx: false },
-    load: function () { var d = U.store.get(this.key, null); if (d) U.deepMerge(this.data, d); return this.data; },
+    load: function () { var d = U.store.get(this.key, null); if (d) U.deepAssign(this.data, d); return this.data; }, /* 저장값 우선 덮어쓰기 병합 */
     save: function () { U.store.set(this.key, this.data); },
     set: function (k, v) { this.data[k] = v; this.save(); }
   };

@@ -218,6 +218,20 @@
     resetPassword: function (username, newPasswordHash) {
       return this.api('/api/admin/reset-password', { username: username, newPasswordHash: newPasswordHash });
     },
+    /* ── GM 확장 / 선물함 (v2.1) ── */
+    adminBroadcast: function (text, mode, duration) {
+      return this.api('/api/admin/broadcast', { text: text, mode: mode || 'both', duration: duration || 8000 });
+    },
+    adminGift: function (username, gift) {
+      var body = { username: username };
+      for (var k in (gift || {})) body[k] = gift[k];
+      return this.api('/api/admin/gift', body);
+    },
+    adminKick: function (username) { return this.api('/api/admin/kick', { username: username }); },
+    adminDeleteUser: function (username) { return this.api('/api/admin/delete-user', { username: username }); },
+    adminSync: function () { return this.api('/api/admin/sync', {}, 'POST', 30000); },
+    gifts: function () { return this.api('/api/gifts', null, 'GET'); },
+    claimGifts: function (ids) { return this.api('/api/gifts/claim', ids ? { ids: ids } : {}); },
 
     isAdmin: function () {
       return !!(this.online && this.user && this.user.role === 'admin');
