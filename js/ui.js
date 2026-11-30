@@ -18,7 +18,6 @@
     this.buildLogin();
     this.buildTutorialHost();
     var self = this;
-    /* 캐릭터 선택 화면의 로그아웃 버튼 (index.html 정적 요소 — 리스너 누락 보완) */
     var slotsLogout = document.getElementById('slots-logout');
     if (slotsLogout) slotsLogout.addEventListener('click', function () { self.logout(); });
     C.bus.on('levelup', function (d) { self.renderLobbyIf(); });
@@ -121,6 +120,33 @@
     el.className = 'cloud-badge ' + (state || 'saved');
     el.textContent = state === 'saving' ? '☁️ 저장 중...' : state === 'error' ? '☁️ 저장 실패' : '☁️ 동기화됨';
     el.title = state === 'saving' ? '클라우드에 저장하는 중' : '클라우드에 저장되었습니다';
+  };
+
+  /* 세션 만료(401) 안내 — 재로그인 유도 */
+  UI.sessionExpired = function (msg, username) {
+    var user = username || (C.Net && C.Net.user && C.Net.user.username) || '';
+    try { this.close(); } catch (e) { }
+    if (C.Game) C.Game.player = null;
+    this.show('login');
+    this.toast('세션이 만료되었습니다. 다시 로그인해 주세요.', 'gold');
+    setTimeout(function () {
+      var u = document.getElementById('login-user');
+      if (u && !u.value && user) u.value = user;
+      var p = document.getElementById('login-pass');
+      if (p) p.focus();
+    }, 80);
+    this.open({
+      title: '세션 만료', icon: '🔐', narrow: true,
+      build: function () {
+        return {
+          body: '<p style="font-size:13.5px;line-height:1.7;color:#c8d6ef">서버 로그인 세션이 만료되어 <b>클라우드 저장이 잠시 중단</b>되었습니다.<br>' +
+            '다시 로그인하면 이어서 저장됩니다.<br>' +
+            '<span class="tiny dim">캐릭터 데이터는 이 브라우저에도 저장되어 있어 사라지지 않습니다.</span></p>',
+          footer: '<button class="btn btn-ghost" onclick="C.UI.close()">나중에</button>' +
+            '<button class="btn btn-primary" onclick="C.UI.close();setTimeout(function(){var p=document.getElementById(\'login-pass\');if(p)p.focus();},60)">다시 로그인</button>'
+        };
+      }
+    });
   };
 
   UI.authTab = function (tab) {

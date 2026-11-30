@@ -9,7 +9,7 @@
 (function () {
   'use strict';
   var CFG = {
-    SERVER_URL: 'https://chrono-rpg-server.onrender.com', // ← Render URL
+    SERVER_URL: 'https://chrono-rpg-server.onrender.com',  // ← Render URL을 여기에 넣으면 끝
     WS_PATH: '/ws',
     API_TIMEOUT: 9000,          // API 응답 대기 (ms)
     CONNECT_TIMEOUT: 9000,      // 최초 헬스체크 대기 (ms) — Render 무료 플랜 슬립 대기

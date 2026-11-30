@@ -12,6 +12,10 @@
   var TOKEN_KEY = 'chrono.net.token.v1';
   var USER_KEY = 'chrono.net.user.v1';
 
+  /* 일시 장애(서버 슬립 깨어남 · 네트워크 오류) 재시도 설정 */
+  var SAVE_MAX_ATTEMPTS = 3;                 // 최초 1회 + 재시도 2회
+  var SAVE_BACKOFF = [700, 1800, 3500];      // 재시도 대기(ms)
+
   var Net = (C.Net = {
     base: '',
     status: 'offline',       // offline | connecting | online | error
@@ -140,8 +144,21 @@
         }
         if (!r.ok && r.data && r.data.msg) r.msg = r.data.msg;
         if (!r.ok && r.data && r.data.error) r.code = r.data.error;
+        /* 토큰 만료/무효 401 → 세션 만료 안내 + 재로그인 유도 */
+        if (r.status === 401 && self.token && path.indexOf('/api/login') !== 0 && path.indexOf('/api/register') !== 0) {
+          if (C.Auth && C.Auth.onUnauthorized) C.Auth.onUnauthorized(r.msg || '세션이 만료되었습니다.');
+        }
         return r;
       });
+    },
+
+    /* 재시도해도 되는 일시 장애인지 */
+    isTransient: function (r) {
+      if (!r) return true;
+      if (r.netError) return true;
+      if (r.status === 0 || r.status === 408 || r.status === 429) return true;
+      if (r.status === 502 || r.status === 503 || r.status === 504) return true;
+      return false;
     },
 
     setToken: function (t) {
@@ -167,9 +184,25 @@
       return p.then(function (r) { self.clearToken(); return r; });
     },
 
-    /* ── 세이브 ── */
+    /* ── 세이브 (일시 장애 시 자동 재시도) ── */
     save: function (slot, data) {
-      return this.api('/api/save', { slot: slot, data: data });
+      var self = this;
+      var attemptNo = 0;
+      function attempt() {
+        attemptNo++;
+        return self.api('/api/save', { slot: slot, data: data }, 'POST', CFG.API_TIMEOUT).then(function (r) {
+          r.attempts = attemptNo;
+          r.retried = attemptNo > 1;
+          if (r.ok) return r;
+          if (r.status === 401) return r;                       // 세션 만료 — 재시도 무의미
+          if (!self.isTransient(r)) return r;                   // 4xx 등은 즉시 종료
+          if (attemptNo >= SAVE_MAX_ATTEMPTS) return r;
+          if (C.UI && C.UI.cloudBadge) C.UI.cloudBadge('saving');
+          var wait = SAVE_BACKOFF[Math.min(attemptNo - 1, SAVE_BACKOFF.length - 1)];
+          return new Promise(function (res) { setTimeout(res, wait); }).then(attempt);
+        });
+      }
+      return attempt();
     },
     loadAll: function () {
       return this.api('/api/load', null, 'GET');

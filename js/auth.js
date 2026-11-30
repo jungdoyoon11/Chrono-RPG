@@ -110,6 +110,9 @@
     DEFAULT_ADMIN_PW: DEFAULT_ADMIN_PW,
     _cloudTimer: null,
     _cloudPending: null,
+    _cloudRetryTimer: null,
+    _cloudRetryCount: 0,
+    _expiredShown: false,
 
     /* ── 초기화 ── */
     init: function () {
@@ -278,6 +281,28 @@
       }
     },
 
+    /* ── 401: 세션 만료 처리 (Net.api 가 호출) ── */
+    onUnauthorized: function (msg) {
+      var self = this;
+      var hadSession = !!(this.session && this.session.online);
+      var username = (C.Net && C.Net.user && C.Net.user.username) || (this.session && this.session.username) || '';
+      this._cloudPending = null;
+      clearTimeout(this._cloudTimer);
+      if (this._cloudRetryTimer) { clearTimeout(this._cloudRetryTimer); this._cloudRetryTimer = null; }
+      this._cloudRetryCount = 0;
+      this.session = null;
+      U.store.del(SESSION_KEY);
+      if (C.Net && C.Net.clearToken) C.Net.clearToken();
+      /* 로그인 화면에서의 401(예: 만료된 저장 토큰 복원)은 조용히 토큰만 정리 */
+      if (!hadSession || this._expiredShown) return;
+      this._expiredShown = true;
+      setTimeout(function () { self._expiredShown = false; }, 5000);
+      if (C.Multi && C.Multi.room && C.Multi.leaveRoom) { try { C.Multi.leaveRoom(); } catch (e) { } }
+      if (C.Game) C.Game.player = null;
+      if (C.UI && C.UI.cloudBadge) C.UI.cloudBadge('error');
+      if (C.UI && C.UI.sessionExpired) C.UI.sessionExpired(msg || '세션이 만료되었습니다. 다시 로그인해 주세요.', username);
+    },
+
     /* 로그아웃: 로컬 세션은 즉시 정리하고, 클라우드 플러시·서버 토큰 정리는
        완료/실패/800ms 타임아웃 중 먼저 오는 쪽에서 처리한다. */
     logout: function () {
@@ -288,6 +313,8 @@
       /* 로컬 세션 즉시 정리 (동기) */
       this._cloudPending = null;
       clearTimeout(this._cloudTimer);
+      if (this._cloudRetryTimer) { clearTimeout(this._cloudRetryTimer); this._cloudRetryTimer = null; }
+      this._cloudRetryCount = 0;
       this.session = null;
       U.store.del(SESSION_KEY);
       if (C.Multi && C.Multi.leaveRoom && C.Multi.room) {
@@ -367,14 +394,40 @@
       var keys = Object.keys(pend);
       if (!keys.length) return Promise.resolve();
       var chain = Promise.resolve();
-      var fail = 0;
+      var fail = 0, expired = false;
       keys.forEach(function (k) {
         chain = chain.then(function () {
-          return C.Net.save(parseInt(k, 10), pend[k]).then(function (r) { if (!r.ok) fail++; });
+          return C.Net.save(parseInt(k, 10), pend[k]).then(function (r) {
+            if (r.ok) return;
+            fail++;
+            if (r.status === 401) expired = true;
+          }, function () { fail++; });
         });
       });
       return chain.then(function () {
-        if (C.UI && C.UI.cloudBadge) C.UI.cloudBadge(fail ? 'error' : 'saved');
+        if (expired) {
+          /* 세션 만료 — Net.api 가 먼저 처리했을 수 있고, 직접 감지한 경우에도 여기서 안내 */
+          self.onUnauthorized('세션이 만료되었습니다. 다시 로그인해 주세요.');
+          return;
+        }
+        if (fail) {
+          /* 일시 장애: 저장 대기분을 되살려 잠시 뒤 다시 시도 */
+          if (!self._cloudPending) self._cloudPending = {};
+          Object.keys(pend).forEach(function (k) {
+            if (!self._cloudPending[k]) self._cloudPending[k] = pend[k];
+          });
+          if (C.UI && C.UI.cloudBadge) C.UI.cloudBadge('error');
+          if (!self._cloudRetryTimer && self._cloudRetryCount < 5) {
+            self._cloudRetryTimer = setTimeout(function () {
+              self._cloudRetryTimer = null;
+              self._cloudRetryCount++;
+              self.flushCloud();
+            }, 6000);
+          }
+          return;
+        }
+        self._cloudRetryCount = 0;
+        if (C.UI && C.UI.cloudBadge) C.UI.cloudBadge('saved');
       });
     },
 
