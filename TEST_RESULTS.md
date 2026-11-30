@@ -115,3 +115,19 @@
 - ✅ 모바일 포션 버튼이 공격 버튼과 겹치지 않음
 - ✅ 다른 기기 로그인 → 서버에서 클랜 정보 복원 — CHR2
 - ✅ JS 콘솔/페이지 에러 0 — {"A": [], "B": [], "M": []}
+
+---
+
+## v2.2.1 핫픽스 — PC 조이스틱 숨김 (2026-12-01)
+
+변경 파일: `js/game.js` (touchActive 플래그 · `bindInputMode()` · `syncTouchUI()`), 테스트 `tests/e2e_touch.py` 추가.
+`js/ui.js`의 `this.isTouch`(반응형 UI용)는 그대로 유지. `js/v4.js`(5dce86c 길드 핫픽스) · auth · util · config · bosses · entities · net 변경 없음.
+
+| 테스트 | 결과 |
+|---|---|
+| e2e_touch.py (PC · 좁은 창 PC · 터치 노트북 동적 전환 · 모바일 · 태블릿) | 28 PASS / 0 FAIL |
+| e2e_v22.py (v2.2 회귀) | 101 PASS / 0 FAIL |
+| e2e_v21.py (v2.1 회귀) | 77 PASS / 0 FAIL |
+| node --check js/*.js | 전부 OK |
+
+참고: Chromium의 has_touch 에뮬레이션은 `(pointer: coarse)`로 보고하므로, 터치스크린 노트북 케이스는 실제 Windows 터치 노트북처럼 `pointer: fine / hover: hover` + `maxTouchPoints > 0`이 되도록 matchMedia를 덮어써 재현했다.

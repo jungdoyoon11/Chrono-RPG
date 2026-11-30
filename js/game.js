@@ -25,6 +25,7 @@
       window.addEventListener('resize', function () { self.resize(); self.syncTouchUI(); });
       window.addEventListener('keydown', function (e) { self.onKey(e, true); });
       window.addEventListener('keyup', function (e) { self.onKey(e, false); });
+      this.bindInputMode();
       this.bindTouch();
       UI.init();
       var afterAuth = function () {
@@ -127,12 +128,55 @@
       return { x: x, y: y, kx: kx, ky: ky, jx: jx, jy: jy, manual: manual };
     },
 
+    /* ═══════ v2.2.1 입력 장치 감지 ═══════
+       초기값: 순수 모바일/태블릿(pointer: coarse + hover: none)만 true.
+       일반 PC · 터치스크린 노트북(pointer: fine / hover: hover)은 false.
+       이후 실제 입력(터치 ↔ 마우스/키보드)에 따라 동적으로 전환한다. */
+    touchActive: false,
+    _lastTouchAt: 0,
+    TOUCH_MOUSE_GHOST_MS: 800,
+    detectTouchDefault: function () {
+      try {
+        return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches && window.matchMedia('(hover: none)').matches);
+      } catch (e) { return false; }
+    },
+    setTouchActive: function (on) {
+      on = !!on;
+      if (!on) {
+        /* 잔여 조이스틱 입력 초기화 */
+        this.input.joyX = 0; this.input.joyY = 0;
+        var k = document.getElementById('joyknob'); if (k) k.style.transform = '';
+      }
+      if (this.touchActive === on) return;
+      this.touchActive = on;
+      this.syncTouchUI();
+    },
+    bindInputMode: function () {
+      if (this._inputModeBound) return;
+      this._inputModeBound = true;
+      var self = this;
+      this.touchActive = this.detectTouchDefault();
+      var markTouch = function () { self._lastTouchAt = performance.now(); self.setTouchActive(true); };
+      var toDesktop = function () { self.setTouchActive(false); };
+      window.addEventListener('touchstart', markTouch, { passive: true, capture: true });
+      window.addEventListener('pointerdown', function (e) {
+        if (e.pointerType === 'touch') markTouch();
+        else if (e.pointerType === 'mouse') toDesktop();
+      }, { passive: true, capture: true });
+      window.addEventListener('keydown', toDesktop, { capture: true });
+      window.addEventListener('mousemove', function () {
+        /* 터치 직후 브라우저가 합성하는 mousemove 는 무시 */
+        if (performance.now() - self._lastTouchAt < self.TOUCH_MOUSE_GHOST_MS) return;
+        toDesktop();
+      }, { passive: true, capture: true });
+    },
+
     /* 터치 UI 표시를 한 곳에서 관리 */
     syncTouchUI: function () {
       var touch = document.getElementById('touch');
       if (!touch) return;
-      var isTouch = !!(C.UI && C.UI.isTouch) || ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
-      var show = isTouch && C.UI && C.UI.screen === 'game';
+      /* v2.2.1: C.UI.isTouch(반응형 UI용)가 아니라 실제 입력 장치 기준 touchActive 로 판단 */
+      var show = !!this.touchActive && C.UI && C.UI.screen === 'game';
       touch.classList.toggle('on', show);
       var joy = document.getElementById('joyzone');
       var btns = document.getElementById('touchbtns');
