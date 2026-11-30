@@ -50,7 +50,7 @@
       this.save();
     },
 
-    levelOf: function (g) { return U.clamp(1 + Math.floor((g.xp || 0) / 200), 1, 10); },
+    levelOf: function (g) { if (!g) return 1; return U.clamp(1 + Math.floor((g.xp || 0) / 200), 1, 10); },
     xpToNext: function (g) { var lv = this.levelOf(g); return lv >= 10 ? 0 : lv * 200 - (g.xp || 0); },
     guildOf: function (p) {
       if (!p || !p.guild || !p.guild.id) return null;
@@ -206,7 +206,8 @@
     ROLES: {
       paladin: 'healer', mage: 'mage', assassin: 'dps', berserker: 'dps',
       blacksmith: 'dps', apprentice: 'dps', runesmith: 'mage', warlord: 'dps',
-      inquisitor: 'healer', archmage: 'mage', shadowlord: 'dps'
+      inquisitor: 'healer', archmage: 'mage', shadowlord: 'dps',
+      archer: 'dps', lancer: 'dps', summoner: 'mage', sharpshooter: 'dps', dragoon: 'dps', spiritlord: 'healer'
     },
     BASE: [
       { id: 'merc_leo', name: '레오', job: 'berserker', level: 15, note: '용병 · 광전사' },

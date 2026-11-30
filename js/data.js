@@ -563,4 +563,77 @@
     { id: 'hunt', title: '사냥터로', desc: '슬라임 초원에 입장해 몬스터를 처치하세요.', reward: { item: 'potion_hp', n: 3 }, count: 1 },
     { id: 'codex', title: '기록의 힘', desc: '직업 도감을 열어 히든 직업의 조건을 확인하세요.', reward: { gold: 400, stone: 10 }, count: 1 }
   ];
+
+  /* ══════════════════════ v2.2 신규 직업 계열 (궁수 · 창술사 · 정령술사) ══════════════════════
+     - 기존 직업·히든 직업(극비 secret 포함) 수치는 그대로, 새 계열만 추가
+     - 2차: Lv.10 (견습 몽둥이꾼에서) · 3차: Lv.40 */
+  var SK2 = {
+    /* ── 궁수 ── */
+    arrow_volley: { name: '연사', icon: '🏹', desc: '화살 다섯 발을 부채꼴로 날린다.', cd: 5.0, type: 'projectile', pow: 1.45, count: 5, spread: 0.18, speed: 640, radius: 0, color: '#d8b078', fx: 'venom', shake: 3, hitstop: 0.02 },
+    piercing_arrow: { name: '관통 사격', icon: '🎯', desc: '시위를 끝까지 당겨 일직선의 적을 모두 꿰뚫는다.', cd: 7.0, type: 'beam', pow: 3.2, range: 560, width: 58, color: '#ffe0a3', fx: 'judgement', shake: 7, hitstop: 0.05 },
+    arrow_rain: { name: '화살비', icon: '🌧️', desc: '하늘로 쏜 화살이 비처럼 쏟아진다.', cd: 10.5, type: 'meteor', count: 6, radius: 82, pow: 1.9, color: '#c9e8a0', fx: 'meteor', shake: 6, hitstop: 0.03 },
+    hawk_eye: { name: '매의 눈', icon: '🦅', desc: '9초 동안 공격력 30%, 이동속도 20% 증가.', cd: 18, type: 'buff', buff: { atk: 1.3, spd: 1.2 }, dur: 9, color: '#ffd166', fx: 'buff', shake: 2 },
+    /* ── 창술사 ── */
+    spear_thrust: { name: '일섬 찌르기', icon: '🔱', desc: '창을 길게 내질러 전방을 관통한다.', cd: 4.5, type: 'beam', pow: 2.9, range: 300, width: 72, color: '#cfe6ff', fx: 'judgement', shake: 6, hitstop: 0.05 },
+    spear_whirl: { name: '창 회전베기', icon: '🌀', desc: '창을 크게 돌려 주변을 두 번 쓸어낸다.', cd: 6.5, type: 'nova', pow: 1.8, radius: 172, hits: 2, color: '#9fd8ff', fx: 'whirl', shake: 6, hitstop: 0.04 },
+    dragon_leap: { name: '용의 도약', icon: '🐉', desc: '높이 뛰어올라 착지 지점까지 돌진한다.', cd: 8.5, type: 'dash', pow: 3.0, dist: 340, radius: 58, color: '#ffb347', fx: 'dash', shake: 9, hitstop: 0.06 },
+    iron_will: { name: '강철 의지', icon: '🛡️', desc: '10초 동안 공격력 20%, 방어력 50% 증가.', cd: 18, type: 'buff', buff: { atk: 1.2, def: 1.5 }, dur: 10, color: '#bfc6d6', fx: 'buff', shake: 3 },
+    /* ── 정령술사 ── */
+    spirit_orb: { name: '정령구', icon: '🔵', desc: '정령의 구슬 두 개를 날려 폭발시킨다.', cd: 3.6, type: 'projectile', pow: 2.2, count: 2, spread: 0.22, speed: 500, radius: 76, color: '#7fe3ff', fx: 'fireball', shake: 4, hitstop: 0.03 },
+    spirit_field: { name: '정령의 숲', icon: '🍃', desc: '정령이 깃든 영역을 펼쳐 적을 느리게 하고 갉아낸다.', cd: 14, type: 'field', pow: 1.0, radius: 220, dur: 5, slow: 0.22, color: '#7dffb0', fx: 'time', shake: 4 },
+    spirit_storm: { name: '정령 폭풍', icon: '🌪️', desc: '네 개의 정령 폭풍을 소환한다.', cd: 11, type: 'meteor', count: 4, radius: 112, pow: 2.4, color: '#a0f0ff', fx: 'meteor', shake: 8, hitstop: 0.04 },
+    spirit_bless: { name: '정령의 축복', icon: '💚', desc: '정령이 상처를 감싸 체력을 30% 회복한다.', cd: 20, type: 'heal', heal: 0.3, pow: 0, color: '#9dffc8', fx: 'sanctuary', shake: 2 }
+  };
+  Object.keys(SK2).forEach(function (k) { SK[k] = SK2[k]; });
+  tier3('arrow_volley', 't3_volley', '폭풍 연사');
+  tier3('piercing_arrow', 't3_pierce', '천공의 일격');
+  tier3('arrow_rain', 't3_rain', '유성 화살비');
+  tier3('spear_thrust', 't3_thrust', '용아 일섬');
+  tier3('spear_whirl', 't3_swhirl', '창룡 회전');
+  tier3('dragon_leap', 't3_leap', '천룡 강림');
+  tier3('spirit_orb', 't3_orb', '대정령구');
+  tier3('spirit_field', 't3_sfield', '정령왕의 숲');
+  tier3('spirit_storm', 't3_sstorm', '원소 대폭풍');
+  SK.deadeye = { name: '데드아이', icon: '👁️', desc: '10초 동안 공격력 45%, 이동속도 25% 증가.', cd: 19, type: 'buff', buff: { atk: 1.45, spd: 1.25 }, dur: 10, color: '#ffe08a', fx: 'buff', shake: 3 };
+  SK.dragon_dive = { name: '드래곤 다이브', icon: '☄️', desc: '용의 힘으로 낙하해 거대한 충격을 일으킨다.', cd: 12, type: 'meteor', count: 1, radius: 210, pow: 6.0, color: '#ff8a3d', fx: 'forge', shake: 14, hitstop: 0.09 };
+  SK.spirit_judgement = { name: '정령의 심판', icon: '✳️', desc: '사방으로 정령의 빛을 내뿜는다.', cd: 13, type: 'beam', pow: 3.6, range: 480, width: 90, cross: true, color: '#b8fff0', fx: 'judgement', shake: 11, hitstop: 0.07 };
+
+  var NEW_JOBS = {
+    archer: {
+      id: 'archer', name: '궁수', tier: 2, from: 'apprentice', reqLevel: 10, icon: '🏹', color: '#d8b078', line: 'archer',
+      desc: '몽둥이를 활대 삼아 시위를 건 기행의 사수. 멀리서 정확하게.',
+      skills: ['arrow_volley', 'piercing_arrow', 'arrow_rain', 'hawk_eye'], bonus: { atk: 1.12, hp: 0.95, spd: 1.1, crit: 0.08 }
+    },
+    lancer: {
+      id: 'lancer', name: '창술사', tier: 2, from: 'apprentice', reqLevel: 10, icon: '🔱', color: '#9fd8ff', line: 'lancer',
+      desc: '몽둥이에 창날을 묶은 자. 길고 묵직하게 찌른다.',
+      skills: ['spear_thrust', 'spear_whirl', 'dragon_leap', 'iron_will'], bonus: { atk: 1.15, hp: 1.08, spd: 1.03, def: 1.15 }
+    },
+    summoner: {
+      id: 'summoner', name: '정령술사', tier: 2, from: 'apprentice', reqLevel: 10, icon: '🌿', color: '#7dffb0', line: 'summoner',
+      desc: '몽둥이에 깃든 나무 정령과 대화하는 자.',
+      skills: ['spirit_orb', 'spirit_field', 'spirit_storm', 'spirit_bless'], bonus: { atk: 1.14, hp: 1.0, spd: 1.0, cd: 0.92 }
+    },
+    sharpshooter: {
+      id: 'sharpshooter', name: '명사수', tier: 3, from: 'archer', reqLevel: 40, icon: '🎯', color: '#ffe0a3', line: 'archer',
+      desc: '시간의 틈새까지 꿰뚫는 화살의 주인.',
+      skills: ['t3_volley', 't3_pierce', 't3_rain', 'deadeye'], bonus: { atk: 1.38, hp: 1.0, spd: 1.16, crit: 0.16 }
+    },
+    dragoon: {
+      id: 'dragoon', name: '용기사', tier: 3, from: 'lancer', reqLevel: 40, icon: '🐲', color: '#ffb347', line: 'lancer',
+      desc: '용의 비늘을 두른 창술의 정점.',
+      skills: ['t3_thrust', 't3_swhirl', 't3_leap', 'dragon_dive'], bonus: { atk: 1.42, hp: 1.22, spd: 1.06, def: 1.35 }
+    },
+    spiritlord: {
+      id: 'spiritlord', name: '정령왕', tier: 3, from: 'summoner', reqLevel: 40, icon: '🌳', color: '#b8fff0', line: 'summoner',
+      desc: '숲과 바람과 시간의 정령을 거느린 왕.',
+      skills: ['t3_orb', 't3_sfield', 't3_sstorm', 'spirit_judgement'], bonus: { atk: 1.44, hp: 1.1, spd: 1.0, cd: 0.84 }
+    }
+  };
+  Object.keys(NEW_JOBS).forEach(function (k) { D.JOBS[k] = NEW_JOBS[k]; });
+  D.JOB_TREE.apprentice = D.JOB_TREE.apprentice.concat(['archer', 'lancer', 'summoner']);
+  D.JOB_TREE.archer = ['sharpshooter'];
+  D.JOB_TREE.lancer = ['dragoon'];
+  D.JOB_TREE.summoner = ['spiritlord'];
+  D.NEW_JOB_IDS = Object.keys(NEW_JOBS);
 })();

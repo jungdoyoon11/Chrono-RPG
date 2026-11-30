@@ -143,11 +143,41 @@
   /* ═══════════════ JOBS ═══════════════ */
   var Jobs = (C.Jobs = {});
 
-  Jobs.skills = function (p) {
+  /* 직업 기본 스킬 (v2.1 까지의 Jobs.skills 와 동일) */
+  Jobs.defaultSkills = function (p) {
     var job = D.JOBS[p.jobId] || D.JOBS.apprentice;
     var arr = job.skills.slice(0, 4);
     var hid = Jobs.hiddenSkill(p);
     if (hid) arr.push(hid);
+    return arr;
+  };
+  /* v2.2 스킬 자유 장착: 해금·습득한 스킬 목록 (현재 직업 + 거쳐 온 직업 + 각성한 히든 직업 고유기 + 기록된 습득 스킬) */
+  Jobs.unlockedSkills = function (p) {
+    var out = [];
+    var add = function (id) { if (id && D.SKILLS[id] && out.indexOf(id) < 0) out.push(id); };
+    var chain = [], j = D.JOBS[p.jobId] || D.JOBS.apprentice, guard = 0;
+    while (j && guard++ < 6) { chain.unshift(j); j = j.from ? D.JOBS[j.from] : null; }
+    chain.forEach(function (jj) { jj.skills.forEach(add); });
+    (p.hidden || []).forEach(function (hid) {
+      var hj = D.HIDDEN_JOBS.find(function (h) { return h.id === hid; });
+      if (hj && hj.skill) add(hj.skill);
+    });
+    if (Array.isArray(p.unlockedSkills)) p.unlockedSkills.forEach(add);
+    return out;
+  };
+  /* 장착 슬롯(1~5) → 미설정/무효면 직업 기본 스킬 폴백 */
+  Jobs.skills = function (p) {
+    var eq = p && p.equippedSkills;
+    if (!Array.isArray(eq) || !eq.some(Boolean)) return Jobs.defaultSkills(p);
+    var unlocked = Jobs.unlockedSkills(p);
+    var arr = [], valid = 0;
+    for (var i = 0; i < 5; i++) {
+      var id = eq[i];
+      if (id && unlocked.indexOf(id) >= 0 && arr.indexOf(id) < 0) { arr.push(id); valid++; }
+      else arr.push(null);
+    }
+    if (!valid) return Jobs.defaultSkills(p);
+    while (arr.length && !arr[arr.length - 1]) arr.pop();
     return arr;
   };
   Jobs.hiddenSkill = function (p) {
@@ -208,6 +238,12 @@
       if (p.level < 40) return false;
       if (D.JOBS[p.jobId] && D.JOBS[p.jobId].tier !== 2) return false;
     } else return false;
+    /* 거쳐 온 직업 스킬을 습득 기록에 남기고, 새 직업은 기본 배치로 시작 */
+    try {
+      var learned = Jobs.unlockedSkills(p);
+      p.unlockedSkills = learned.concat(job.skills.filter(function (x) { return learned.indexOf(x) < 0; }));
+    } catch (e) { }
+    p.equippedSkills = null;
     p.jobId = jobId;
     var st = C.Stats.compute(p);
     p.hp = st.hpMax; p.mp = st.mpMax;

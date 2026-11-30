@@ -91,6 +91,7 @@
     p.rebirth.shards = Math.max(0, int('gmx-shards', p.rebirth.shards));
     p.guildPoints = Math.max(0, int('gmx-gp', p.guildPoints || 0));
     if (p.guild) p.guild.points = p.guildPoints;
+    if (document.getElementById('gmx-dia')) p.diamonds = Math.max(0, int('gmx-dia', p.diamonds || 0));
     UI.toast('GM: 재화 적용', 'violet'); save(); UI.refresh();
   };
   GM.addCurrency = function (k, n) {
@@ -208,6 +209,7 @@
     var gift = {
       gold: Math.max(0, int('gmx-gift-gold', 0)), stones: Math.max(0, int('gmx-gift-stones', 0)),
       shards: Math.max(0, int('gmx-gift-shards', 0)), guildPoints: Math.max(0, int('gmx-gift-gp', 0)),
+      diamonds: Math.max(0, int('gmx-gift-dia', 0)),
       msg: val('gmx-gift-msg')
     };
     var it = val('gmx-gift-item'), itn = int('gmx-gift-item-n', 0);
@@ -363,13 +365,14 @@
           '</div><p class="tiny dim" style="margin-top:6px">일괄 처치는 사냥터/보스 전투 중에만 동작합니다. 처치 보상은 정상 지급됩니다.</p>');
     } else if (tab === 'items') {
       html +=
-        sec('전 재화', '💎', grid(num('gmx-gold', '🪙 골드', p.gold) + num('gmx-stones', '💎 강화석', p.stones) + num('gmx-shards', '🌌 시간의 파편', p.rebirth.shards) + num('gmx-gp', '🏰 길드 포인트', p.guildPoints || 0)) +
+        sec('전 재화', '💎', grid(num('gmx-gold', '🪙 골드', p.gold) + num('gmx-stones', '💎 강화석', p.stones) + num('gmx-shards', '🌌 시간의 파편', p.rebirth.shards) + num('gmx-gp', '🏰 길드 포인트', p.guildPoints || 0) + num('gmx-dia', '💠 다이아', p.diamonds || 0)) +
           '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn btn-primary btn-sm" id="gmx-cur-apply" onclick="C.GM.applyCurrency()">적용</button>' +
           '<button class="btn btn-ghost btn-sm" onclick="C.GM.addCurrency(\'gold\',1000000)">골드 +100만</button>' +
           '<button class="btn btn-ghost btn-sm" onclick="C.GM.addCurrency(\'stones\',10000)">강화석 +1만</button>' +
           '<button class="btn btn-ghost btn-sm" onclick="C.GM.addCurrency(\'shards\',500)">파편 +500</button>' +
-          '<button class="btn btn-ghost btn-sm" onclick="C.GM.addCurrency(\'guildPoints\',1000)">길드P +1000</button></div>' +
-          '<p class="tiny dim" style="margin-top:6px">이 게임의 재화는 골드·강화석·시간의 파편·길드 포인트 4종입니다.</p>') +
+          '<button class="btn btn-ghost btn-sm" onclick="C.GM.addCurrency(\'guildPoints\',1000)">길드P +1000</button>' +
+          '<button class="btn btn-ghost btn-sm" id="gmx-dia-add" onclick="C.GM.addCurrency(\'diamonds\',1000)">다이아 +1000</button></div>' +
+          '<p class="tiny dim" style="margin-top:6px">재화: 골드·강화석·시간의 파편·길드 포인트·다이아(v2.2, 플레이로만 획득 · 현금 결제 없음)</p>') +
         sec('보호 주문서 · 소모품', '📜',
           '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end"><label class="field" style="margin:0;min-width:220px"><span class="tiny dim">아이템</span><select class="input" id="gmx-item" style="padding:8px">' + itemOpts + '</select></label>' +
           num('gmx-item-n', '수량', 10) + '<button class="btn btn-primary btn-sm" id="gmx-item-give" onclick="C.GM.giveItem()">지급</button></div>' +
@@ -422,7 +425,7 @@
           '<label class="field" style="margin:0"><span class="tiny dim">표시</span><select class="input" id="gmx-ann-mode" style="padding:8px"><option value="both">배너+토스트</option><option value="banner">배너</option><option value="toast">토스트</option></select></label>' +
           num('gmx-ann-dur', '표시(초)', 8) + '</div>' +
           '<button class="btn btn-primary btn-sm" style="margin-top:8px" id="gmx-ann-send" onclick="C.GM.broadcast()">📢 전체 공지 보내기</button>') +
-        sec('유저에게 선물 지급', '🎁', grid(txt('gmx-gift-user', '받는 유저 아이디', GM._giftUser || '', 'username') + num('gmx-gift-gold', '🪙 골드', 0) + num('gmx-gift-stones', '💎 강화석', 0) + num('gmx-gift-shards', '🌌 파편', 0) + num('gmx-gift-gp', '🏰 길드P', 0), 110) +
+        sec('유저에게 선물 지급', '🎁', grid(txt('gmx-gift-user', '받는 유저 아이디', GM._giftUser || '', 'username') + num('gmx-gift-gold', '🪙 골드', 0) + num('gmx-gift-stones', '💎 강화석', 0) + num('gmx-gift-shards', '🌌 파편', 0) + num('gmx-gift-gp', '🏰 길드P', 0) + num('gmx-gift-dia', '💠 다이아', 0), 110) +
           '<div style="display:grid;grid-template-columns:1fr 90px 1fr;gap:8px;margin-top:8px;align-items:end">' +
           '<label class="field" style="margin:0"><span class="tiny dim">아이템(선택)</span><select class="input" id="gmx-gift-item" style="padding:8px"><option value="">— 없음 —</option>' + itemOpts.replace(' selected', '') + '</select></label>' +
           num('gmx-gift-item-n', '수량', 0) +

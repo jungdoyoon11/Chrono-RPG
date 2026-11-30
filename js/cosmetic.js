@@ -42,8 +42,23 @@
     AURAS: [
       { id: 'none', name: '없음', icon: '⭕' }, { id: 'flame', name: '불꽃', icon: '🔥' }, { id: 'lightning', name: '번개', icon: '⚡' },
       { id: 'chrono', name: '시간의 빛', icon: '⏳' }, { id: 'frost', name: '서리', icon: '❄️' }, { id: 'shadow', name: '그림자', icon: '🌑' },
-      { id: 'sakura', name: '벚꽃', icon: '🌸' }
+      { id: 'sakura', name: '벚꽃', icon: '🌸' },
+      /* v2.2 가챠 전용 코스메틱 */
+      { id: 'rainbow', name: '무지개', icon: '🌈', gacha: true }, { id: 'galaxy', name: '은하수', icon: '🌌', gacha: true },
+      { id: 'goldlight', name: '황금 광휘', icon: '✨', gacha: true }
     ],
+    /* 가챠로 얻는 코스메틱 부품 (외형 키 · 값) */
+    GACHA_PARTS: [
+      { id: 'aura_rainbow', key: 'aura', value: 'rainbow', name: '무지개 오라', icon: '🌈', rarity: 'epic' },
+      { id: 'aura_galaxy', key: 'aura', value: 'galaxy', name: '은하수 오라', icon: '🌌', rarity: 'legend' },
+      { id: 'aura_goldlight', key: 'aura', value: 'goldlight', name: '황금 광휘 오라', icon: '✨', rarity: 'rare' }
+    ],
+    isLocked: function (key, v, p) {
+      var part = this.GACHA_PARTS.find(function (g) { return g.key === key && g.value === v; });
+      if (!part) return false;
+      p = p || (C.Game && C.Game.player);
+      return !(p && Array.isArray(p.cosmetics) && p.cosmetics.indexOf(part.id) >= 0);
+    },
     _cache: (typeof WeakMap !== 'undefined') ? new WeakMap() : null,
 
     ids: function (list) { return list.map(function (x) { return x.id; }); },
@@ -88,11 +103,16 @@
         skin: pick(this.SKINS.slice(0, 7)), hair: pick(this.HAIRS).id, hairColor: pick(this.HAIR_COLORS),
         eyes: pick(this.EYES).id, eyeColor: pick(this.EYE_COLORS), outfit: pick(this.OUTFITS).id,
         outfitColor: pick(this.OUTFIT_COLORS), cape: pick(this.CAPES).id, capeColor: pick(this.CAPE_COLORS),
-        aura: pick(this.AURAS).id
+        aura: pick(this.AURAS.filter(function (a) { return !a.gacha; })).id
       };
     }
   });
 
+  function hsl2hex(h) {
+    var s = 0.9, l = 0.68, k = function (n) { return (n + h / 30) % 12; }, a = s * Math.min(l, 1 - l);
+    var f = function (n) { var c = l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); return ('0' + Math.round(c * 255).toString(16)).slice(-2); };
+    return '#' + f(0) + f(8) + f(4);
+  }
   /* 결정적 의사난수 (프레임마다 같은 시드면 같은 값) */
   function hash(n) { var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
 
@@ -336,11 +356,12 @@
     ctx.restore();
   };
 
-  var AURA_COL = { flame: '#ff8a3d', lightning: '#8fd8ff', chrono: '#f5c451', frost: '#bfe9ff', shadow: '#8a5cff', sakura: '#ffb3d1' };
+  var AURA_COL = { flame: '#ff8a3d', lightning: '#8fd8ff', chrono: '#f5c451', frost: '#bfe9ff', shadow: '#8a5cff', sakura: '#ffb3d1', rainbow: '#ff7ad9', galaxy: '#6a5cff', goldlight: '#ffd36b' };
 
   Art.drawAuraBack = function (ctx, A, t) {
     if (!A.aura || A.aura === 'none') return;
     var col = AURA_COL[A.aura] || '#ffffff';
+    if (A.aura === 'rainbow') col = hsl2hex((t * 80) % 360);
     ctx.save();
     ctx.globalCompositeOperation = A.aura === 'shadow' ? 'source-over' : 'lighter';
     var pulse = 0.75 + 0.25 * Math.sin(t * 3);
@@ -429,6 +450,14 @@
         ctx.globalAlpha = (1 - ph) * 0.6; ctx.fillStyle = '#b48cff';
         ctx.beginPath(); ctx.arc((hash(i) - 0.5) * 22, 12 - ph * 30, 1.1, 0, TAU); ctx.fill();
       }
+    } else if (A.aura === 'rainbow' || A.aura === 'galaxy' || A.aura === 'goldlight') {
+      for (i = 0; i < 10; i++) {
+        var aa = t * (A.aura === 'galaxy' ? 0.5 : 1.2) + i / 10 * TAU;
+        var rr = 14 + 6 * Math.sin(t * 2 + i);
+        ctx.globalAlpha = 0.45 + 0.45 * Math.sin(t * 4 + i * 1.7);
+        ctx.fillStyle = A.aura === 'rainbow' ? hsl2hex((t * 120 + i * 36) % 360) : A.aura === 'galaxy' ? (i % 3 ? '#cbb8ff' : '#ffffff') : (i % 2 ? '#ffe9a3' : '#ffd36b');
+        ctx.beginPath(); ctx.arc(Math.cos(aa) * rr, -6 + Math.sin(aa) * rr * 0.8, i % 3 === 0 ? 1.6 : 0.9, 0, TAU); ctx.fill();
+      }
     } else if (A.aura === 'sakura') {
       ctx.globalCompositeOperation = 'source-over';
       for (i = 0; i < 7; i++) {
@@ -510,20 +539,45 @@
       if (!Array.isArray(p.titles.owned)) p.titles.owned = [];
       if (!p.titles.stats || typeof p.titles.stats !== 'object') p.titles.stats = {};
       if (p.titles.equipped && !TMAP[p.titles.equipped]) p.titles.equipped = null;
+      /* v2.2: 최대 3개 장착 — equippedList 신설, equipped(문자열)는 첫 번째 칭호로 하위 호환 유지 */
+      if (!Array.isArray(p.titles.equippedList)) p.titles.equippedList = p.titles.equipped ? [p.titles.equipped] : [];
+      var seen = {};
+      p.titles.equippedList = p.titles.equippedList.filter(function (id) {
+        if (!id || !TMAP[id] || seen[id]) return false; seen[id] = 1; return true;
+      }).slice(0, Titles.MAX_EQUIP);
+      if (p.titles.equipped && TMAP[p.titles.equipped] && p.titles.equippedList.indexOf(p.titles.equipped) < 0) {
+        if (p.titles.equippedList.length < Titles.MAX_EQUIP) p.titles.equippedList.unshift(p.titles.equipped);
+        else p.titles.equippedList[0] = p.titles.equipped;
+      }
+      p.titles.equipped = p.titles.equippedList[0] || null;
       return p.titles;
     },
+    MAX_EQUIP: 3,
     has: function (p, id) { return !!(p && p.titles && p.titles.owned && p.titles.owned.indexOf(id) >= 0); },
     equipped: function (p) { return (p && p.titles && p.titles.equipped && TMAP[p.titles.equipped]) || null; },
+    equippedAll: function (p) {
+      if (!p || !p.titles) return [];
+      var list = Array.isArray(p.titles.equippedList) ? p.titles.equippedList : (p.titles.equipped ? [p.titles.equipped] : []);
+      return list.map(function (id) { return TMAP[id]; }).filter(Boolean).slice(0, Titles.MAX_EQUIP);
+    },
+    isEquipped: function (p, id) { return this.equippedAll(p).some(function (t) { return t.id === id; }); },
+    toInfo: function (t) { return t ? { id: t.id, name: t.name, icon: t.icon, color: t.color, tier: t.tier } : null; },
     info: function (p) {
       var t = this.equipped(p);
       return t ? { id: t.id, name: t.name, icon: t.icon, color: t.color, tier: t.tier } : null;
     },
+    infoList: function (p) { var self = this; return this.equippedAll(p).map(function (t) { return self.toInfo(t); }); },
     bonusText: function (b) {
       var out = [];
       for (var k in (b || {})) out.push(BONUS_NAME[k] + ' +' + Math.round(b[k] * 100) + '%');
       return out.join(' · ') || '보너스 없음 (장식)';
     },
-    bonus: function (p) { var t = this.equipped(p); return t ? t.bonus || {} : {}; },
+    /* 장착 칭호(최대 3개) 보너스 합산 */
+    bonus: function (p) {
+      var out = {};
+      this.equippedAll(p).forEach(function (t) { for (var k in (t.bonus || {})) out[k] = (out[k] || 0) + t.bonus[k]; });
+      return out;
+    },
     grant: function (p, id, silent) {
       if (!p || !TMAP[id]) return false;
       this.ensure(p);
@@ -554,16 +608,33 @@
       if (C.Auth && C.Auth.isAdmin && C.Auth.isAdmin() && !this.has(p, 'gm')) { if (this.grant(p, 'gm', true)) got.push('gm'); }
       return got;
     },
+    /* equip(p, id): 장착 목록에 추가 (가득 차면 마지막 슬롯 교체) · equip(p, null): 전부 해제 */
     equip: function (p, id) {
       this.ensure(p);
       if (id && !this.has(p, id)) return false;
-      p.titles.equipped = id || null;
+      var list = p.titles.equippedList;
+      if (!id) list.length = 0;
+      else if (list.indexOf(id) < 0) {
+        if (list.length >= Titles.MAX_EQUIP) list[Titles.MAX_EQUIP - 1] = id;
+        else list.push(id);
+      }
+      p.titles.equipped = list[0] || null;
+      Titles.onChanged(p);
+      return true;
+    },
+    unequip: function (p, id) {
+      this.ensure(p);
+      var list = p.titles.equippedList, i = list.indexOf(id);
+      if (i < 0) return false;
+      list.splice(i, 1);
+      p.titles.equipped = list[0] || null;
       Titles.onChanged(p);
       return true;
     },
     onChanged: function (p) {
       if (!p) return;
       p.titleInfo = this.info(p);
+      p.titleList = this.infoList(p);
       if (C.Game && C.Game.world && C.Game.world.player && C.Game.world.pdata === p) C.Player.restat(C.Game.world.player);
       saveNow(p);
       if (C.Multi && C.Multi.sendProfile) C.Multi.sendProfile();
@@ -596,6 +667,17 @@
       ctx.fillStyle = col;
       ctx.fillText(txt, x, y + 0.5);
       ctx.restore();
+    },
+    /* 여러 칭호 배지 (아래→위로 쌓기). 반환: 차지한 높이 */
+    drawBadges: function (ctx, x, y, list, t) {
+      if (!list || !list.length) return 0;
+      var n = Math.min(Titles.MAX_EQUIP, list.length);
+      for (var i = 0; i < n; i++) this.drawBadge(ctx, x, y - i * 17, list[i], t);
+      return n * 17;
+    },
+    badgesHtml: function (list, small) {
+      var self = this;
+      return (list || []).slice(0, Titles.MAX_EQUIP).map(function (i) { return self.badgeHtml(i, small); }).join(small ? ' ' : '');
     }
   });
 
@@ -610,7 +692,7 @@
   var origCompute = C.Stats.compute;
   C.Stats.compute = function (p) {
     var st = origCompute.call(C.Stats, p);
-    var b = (p && p.titles && p.titles.equipped && TMAP[p.titles.equipped]) ? (TMAP[p.titles.equipped].bonus || {}) : null;
+    var b = (p && p.titles && (p.titles.equipped || (p.titles.equippedList && p.titles.equippedList.length))) ? Titles.bonus(p) : null;
     if (b) {
       if (b.atk) st.atk *= 1 + b.atk;
       if (b.hp) st.hpMax *= 1 + b.hp;
@@ -649,7 +731,7 @@
   var origSaveSlot = C.Auth.saveSlot;
   C.Auth.saveSlot = function (index, player) {
     if (player && typeof player === 'object') {
-      if (player.titles) player.titleInfo = Titles.info(player);
+      if (player.titles) { Titles.ensure(player); player.titleInfo = Titles.info(player); player.titleList = Titles.infoList(player); }
     }
     return origSaveSlot.call(C.Auth, index, player);
   };
@@ -658,8 +740,8 @@
   var origPDraw = C.Player.draw;
   C.Player.draw = function (ctx, pl) {
     origPDraw.call(C.Player, ctx, pl);
-    var info = pl && pl.data ? Titles.info(pl.data) : null;
-    if (info) Titles.drawBadge(ctx, pl.x, pl.y - 30 * (pl.scale || 1.95) - 12, info, pl.t || 0);
+    var list = pl && pl.data ? Titles.infoList(pl.data) : null;
+    if (list && list.length) Titles.drawBadges(ctx, pl.x, pl.y - 30 * (pl.scale || 1.95) - 12, list, pl.t || 0);
   };
 
   /* 로비: 배지 + 커스터마이즈/칭호 버튼 */
@@ -669,12 +751,12 @@
     var p = C.Game.player;
     if (!p) return r;
     Titles.ensure(p);
-    var info = Titles.info(p);
+    var info = Titles.info(p), infos = Titles.infoList(p);
     try {
       var nm = document.querySelector('#lobby-main .char-name-row');
-      if (nm && info) nm.insertAdjacentHTML('afterbegin', Titles.badgeHtml(info));
+      if (nm && info) nm.insertAdjacentHTML('afterbegin', '<span class="title-badges">' + Titles.badgesHtml(infos) + '</span>');
       var lt = document.querySelector('#lobby-top .lt-name');
-      if (lt && info) lt.insertAdjacentHTML('afterbegin', Titles.badgeHtml(info, true) + ' ');
+      if (lt && info) lt.insertAdjacentHTML('afterbegin', Titles.badgesHtml(infos, true) + ' ');
       var body = document.querySelector('#lobby-main .char-card .char-body');
       if (body && !document.getElementById('btn-customize')) {
         body.insertAdjacentHTML('beforeend',
@@ -695,9 +777,9 @@
       if (p && nameEl) {
         var tEl = document.getElementById('hud-title');
         if (!tEl) { tEl = document.createElement('div'); tEl.id = 'hud-title'; tEl.className = 'hud-title'; nameEl.parentNode.insertBefore(tEl, nameEl); }
-        var info = Titles.info(p);
-        var key = info ? info.id : '';
-        if (tEl.getAttribute('data-k') !== key) { tEl.setAttribute('data-k', key); tEl.innerHTML = Titles.badgeHtml(info, true); }
+        var infos = Titles.infoList(p);
+        var key = infos.map(function (i) { return i.id; }).join(',');
+        if (tEl.getAttribute('data-k') !== key) { tEl.setAttribute('data-k', key); tEl.innerHTML = Titles.badgesHtml(infos, true); }
       }
     } catch (e) { }
     return r;
@@ -713,9 +795,9 @@
       for (var i = 0; i < cards.length && i < 3; i++) {
         var p = slots[i];
         if (!p || !cards[i].classList.contains('filled')) continue;
-        var info = p.titleInfo || (p.titles ? Titles.info(p) : null);
+        var infos = p.titles ? (Titles.ensure(p), Titles.infoList(p)) : (p.titleList || (p.titleInfo ? [p.titleInfo] : []));
         var nm = cards[i].querySelector('.slot-name');
-        if (nm && info) nm.insertAdjacentHTML('beforebegin', '<div class="slot-title">' + Titles.badgeHtml(info, true) + '</div>');
+        if (nm && infos.length) nm.insertAdjacentHTML('beforebegin', '<div class="slot-title">' + Titles.badgesHtml(infos, true) + '</div>');
         var cv = document.createElement('canvas');
         cv.className = 'slot-avatar'; cv.width = 120; cv.height = 120;
         cv.setAttribute('data-slot', i);
@@ -745,7 +827,7 @@
     var r = origShow.apply(this, arguments);
     if (name === 'lobby') {
       var p = C.Game.player;
-      if (p) { Titles.ensure(p); var got = Titles.check(p, true); if (got.length) saveNow(p); p.titleInfo = Titles.info(p); }
+      if (p) { Titles.ensure(p); var got = Titles.check(p, true); if (got.length) saveNow(p); p.titleInfo = Titles.info(p); p.titleList = Titles.infoList(p); }
       Social.connectQuiet();
       setTimeout(function () { Social.claimGifts(); }, 400);
     }
@@ -807,7 +889,10 @@
       row('의상 색', swatches('outfitColor', this.OUTFIT_COLORS, a.outfitColor)) +
       row('망토', this.CAPES.map(function (h) { return chip('cape', h.id, h.name, a.cape === h.id); }).join('')) +
       row('망토 색', swatches('capeColor', this.CAPE_COLORS, a.capeColor)) +
-      row('오라 / 이펙트', this.AURAS.map(function (h) { return chip('aura', h.id, h.icon + ' ' + h.name, a.aura === h.id); }).join(''));
+      row('오라 / 이펙트', this.AURAS.map(function (h) {
+        if (h.gacha && Look.isLocked('aura', h.id)) return '<button class="cz-chip locked" title="가챠에서 획득" onclick="C.UI.toast(\'가챠에서 획득할 수 있는 코스메틱입니다.\',\'dim\')">🔒 ' + h.name + '</button>';
+        return chip('aura', h.id, h.icon + ' ' + h.name + (h.gacha ? ' ★' : ''), a.aura === h.id);
+      }).join(''));
   };
   Look.editorHtml = function () {
     return '<div class="cz-wrap">' +
@@ -819,6 +904,7 @@
   Look.set = function (key, val) {
     if (!this.draft) this.draft = this.copy(null);
     if (!this.valid(key, val)) return;
+    if (this.isLocked(key, val)) { UI.toast('가챠에서 획득할 수 있는 코스메틱입니다.', 'dim'); return; }
     var n = {}; for (var k in this.draft) n[k] = this.draft[k];
     n[key] = val;
     this.draft = n;
@@ -856,7 +942,7 @@
         Art.drawHero(c, cx, cy, facing, -0.2 + Math.sin(t * 1.2) * 0.05, w, ws.lv, ws.tr, {
           t: t, walk: Math.max(0, Math.sin(t * 0.9)) * 0.6, scale: Math.min(3.4, rect.height / 62), jobId: p ? p.jobId : 'apprentice', app: self.draft
         });
-        if (p) { var info = Titles.info(p); if (info) Titles.drawBadge(c, cx, cy - Math.min(3.4, rect.height / 62) * 30 - 18, info, t); }
+        if (p) { var infos = Titles.infoList(p); if (infos.length) Titles.drawBadges(c, cx, cy - Math.min(3.4, rect.height / 62) * 30 - 18, infos, t); }
       } catch (e) { }
       self._raf = requestAnimationFrame(loop);
     };
@@ -936,11 +1022,19 @@
   Titles.body = function () {
     var p = C.Game.player, self = this;
     this.ensure(p);
-    var eq = this.equipped(p);
+    var eqs = this.equippedAll(p);
+    var eq = eqs[0] || null;
     var tabs = [['all', '전체'], ['owned', '보유']].concat(CATS);
-    var html = '<div class="title-cur">' + (eq ? '현재 장착: ' + this.badgeHtml(this.info(p)) + ' <span class="tiny dim">' + this.bonusText(eq.bonus) + '</span>' +
-      ' <button class="btn btn-ghost btn-sm" onclick="C.Titles.equipUI(null)">해제</button>' : '<span class="dim">장착한 칭호가 없습니다.</span>') +
-      '<span class="tiny dim" style="margin-left:auto">보유 ' + p.titles.owned.length + ' / ' + TITLE_LIST.length + '</span></div>';
+    var slotsHtml = '';
+    for (var si = 0; si < Titles.MAX_EQUIP; si++) {
+      var et = eqs[si];
+      slotsHtml += '<div class="title-slot' + (et ? ' on' : '') + '">' + '<span class="ts-n">' + (si + 1) + '</span>' +
+        (et ? this.badgeHtml(this.toInfo(et), true) + '<button class="ts-x" title="해제" onclick="C.Titles.unequipUI(\'' + et.id + '\')">✕</button>' : '<span class="tiny dim">빈 슬롯</span>') + '</div>';
+    }
+    var html = '<div class="title-cur"><div class="title-slots">' + slotsHtml + '</div>' +
+      '<div class="tiny" style="color:#9df3c8">' + (eqs.length ? '합산 보너스: ' + this.bonusText(this.bonus(p)) : '<span class="dim">칭호를 최대 3개까지 장착할 수 있습니다.</span>') + '</div>' +
+      (eqs.length ? ' <button class="btn btn-ghost btn-sm" onclick="C.Titles.equipUI(null)">전부 해제</button>' : '') +
+      '<span class="tiny dim" style="margin-left:auto">보유 ' + p.titles.owned.length + ' / ' + TITLE_LIST.length + ' · 장착 ' + eqs.length + '/' + Titles.MAX_EQUIP + '</span></div>';
     html += '<div class="tabs">' + tabs.map(function (t) {
       return '<button class="' + (self.tab === t[0] ? 'on' : '') + '" onclick="C.Titles.tab=\'' + t[0] + '\';C.UI.refresh()">' + t[1] + '</button>';
     }).join('') + '</div>';
@@ -953,7 +1047,7 @@
     });
     html += '<div class="title-grid">' + (list.length ? list.map(function (t) {
       var owned = self.has(p, t.id);
-      var on = eq && eq.id === t.id;
+      var on = self.isEquipped(p, t.id);
       var pr = t.p ? t.p(p) : null;
       return '<div class="title-card' + (owned ? ' owned' : ' locked') + (on ? ' on' : '') + '" style="--tc:' + t.color + '">' +
         '<div class="tc-top">' + self.badgeHtml({ id: t.id, name: owned ? t.name : t.name, icon: owned ? t.icon : '🔒', color: owned ? t.color : '#6a7896', tier: owned ? t.tier : 'normal' }) +
@@ -961,10 +1055,17 @@
         '<div class="tc-cond">조건: ' + t.cond + '</div>' +
         '<div class="tc-bonus">' + self.bonusText(t.bonus) + '</div>' +
         (!owned && pr ? '<div class="cc-prog"><i style="width:' + (pr.cur / pr.max * 100) + '%"></i></div><div class="cc-pct">' + U.fmt(pr.cur) + ' / ' + U.fmt(pr.max) + '</div>' : '') +
-        (owned ? '<button class="btn ' + (on ? 'btn-ghost' : 'btn-primary') + ' btn-sm tc-btn" onclick="C.Titles.equipUI(' + (on ? 'null' : '\'' + t.id + '\'') + ')">' + (on ? '해제' : '장착') + '</button>' : '') +
+        (owned ? '<button class="btn ' + (on ? 'btn-ghost' : 'btn-primary') + ' btn-sm tc-btn" onclick="' + (on ? 'C.Titles.unequipUI' : 'C.Titles.equipUI') + '(\'' + t.id + '\')">' + (on ? '해제' : (eqs.length >= Titles.MAX_EQUIP ? '교체 장착' : '장착')) + '</button>' : '') +
         '</div>';
     }).join('') : '<p class="tiny dim">해당하는 칭호가 없습니다.</p>') + '</div>';
     return { body: html, footer: '<button class="btn btn-ghost" onclick="C.UI.close()">닫기</button>' };
+  };
+  Titles.unequipUI = function (id) {
+    var p = C.Game.player;
+    if (!p) return;
+    if (this.unequip(p, id)) UI.toast('칭호 해제: ' + TMAP[id].icon + ' ' + TMAP[id].name, 'dim');
+    UI.refresh();
+    if (UI.screen === 'lobby') UI.renderLobby();
   };
   Titles.equipUI = function (id) {
     var p = C.Game.player;
@@ -1030,6 +1131,7 @@
       if (g.gold) { p.gold += g.gold; out.push('🪙 ' + U.fmt(g.gold)); }
       if (g.stones) { p.stones += g.stones; out.push('💎 ' + U.fmt(g.stones)); }
       if (g.shards) { if (!p.rebirth) p.rebirth = { count: 0, shards: 0, perks: {} }; p.rebirth.shards += g.shards; out.push('🌌 ' + U.fmt(g.shards)); }
+      if (g.diamonds) { p.diamonds = (p.diamonds || 0) + g.diamonds; out.push('다이아 ' + U.fmt(g.diamonds)); }
       if (g.guildPoints) { p.guildPoints = (p.guildPoints || 0) + g.guildPoints; if (p.guild) p.guild.points = (p.guild.points || 0) + g.guildPoints; out.push('길드포인트 ' + U.fmt(g.guildPoints)); }
       if (g.items) Object.keys(g.items).forEach(function (id) { if (D.ITEMS[id]) { C.Prog.giveItem(p, id, g.items[id]); out.push(D.ITEMS[id].icon + ' ' + D.ITEMS[id].name + ' x' + g.items[id]); } });
       if (g.titles) g.titles.forEach(function (id) { if (Titles.grant(p, id, true)) out.push('🏷️ ' + TMAP[id].name); });

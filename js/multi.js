@@ -112,7 +112,8 @@
         weaponLv: ws.lv || 0,
         weaponTr: ws.tr || 0,
         app: (p && C.Look) ? C.Look.netApp(p) : null,
-        title: (p && C.Titles) ? C.Titles.info(p) : null
+        title: (p && C.Titles) ? C.Titles.info(p) : null,
+        titles: (p && C.Titles) ? C.Titles.infoList(p) : null
       };
     },
 
@@ -123,7 +124,8 @@
       var ws = C.W.equippedState(p);
       this.send({
         t: 'profile', name: p.name, level: p.level, jobId: p.jobId, weapon: p.weapon, weaponLv: ws.lv, weaponTr: ws.tr,
-        app: C.Look ? C.Look.netApp(p) : null, title: C.Titles ? C.Titles.info(p) : null
+        app: C.Look ? C.Look.netApp(p) : null, title: C.Titles ? C.Titles.info(p) : null,
+        titles: C.Titles ? C.Titles.infoList(p) : null
       });
     },
 
@@ -173,7 +175,8 @@
           dir: p.dir || 1, hp: p.hp, hpMax: p.hpMax, mp: p.mp, mpMax: p.mpMax,
           anim: p.anim || 'idle', dead: !!p.dead, walk: 0, t: Math.random() * 6,
           swing: 0, bubble: null, emo: null, hitFlash: 0,
-          app: p.app || null, title: p.title || null
+          app: p.app || null, title: p.title || null, titles: p.titles || (p.title ? [p.title] : null),
+          pvpWins: p.pvpWins || 0, pvpLosses: p.pvpLosses || 0
         };
         this.note((p.name || '플레이어') + ' 입장');
       } else {
@@ -187,6 +190,9 @@
         if (p.weaponTr != null) cur.weaponTr = p.weaponTr;
         if (p.app !== undefined) cur.app = p.app || null;
         if (p.title !== undefined) cur.title = p.title || null;
+        if (p.titles !== undefined || p.title !== undefined) cur.titles = p.titles || (p.title ? [p.title] : null);
+        if (p.pvpWins != null) cur.pvpWins = p.pvpWins;
+        if (p.pvpLosses != null) cur.pvpLosses = p.pvpLosses;
       }
       this.renderHud();
     },
@@ -471,7 +477,8 @@
 
         /* 이름 + HP 바 (+ 장착 칭호 배지) */
         var label = p.name + ' Lv.' + p.level;
-        if (p.title && C.Titles && C.Titles.drawBadge) C.Titles.drawBadge(ctx, p.x, p.y - 86, p.title, t || 0);
+        var tl = p.titles || (p.title ? [p.title] : null);
+        var badgeH = (tl && tl.length && C.Titles && C.Titles.drawBadges) ? C.Titles.drawBadges(ctx, p.x, p.y - 86, tl, t || 0) : 0;
         ctx.save();
         ctx.font = '700 11px "Pretendard",system-ui,sans-serif';
         ctx.textAlign = 'center';
@@ -491,7 +498,7 @@
         ctx.restore();
 
         /* 말풍선 */
-        if (p.bubble) this.drawBubble(ctx, p.x, p.y - 92 - (p.title ? 16 : 0), p.bubble.text, '#eaf2ff', 'rgba(10,18,32,.92)', p.bubble.t);
+        if (p.bubble) this.drawBubble(ctx, p.x, p.y - 92 - badgeH, p.bubble.text, '#eaf2ff', 'rgba(10,18,32,.92)', p.bubble.t);
         /* 이모지 */
         if (p.emo) {
           ctx.save();
