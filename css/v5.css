@@ -1,0 +1,111 @@
+/* v5.css — 《크로노 RPG》 v2.3.0 (v5) 추가 스타일 (style.css 다음 로드) */
+
+/* ---------- 4) 모바일 포션 퀵슬롯 겹침 수정 (375~430px 등 ≤520px) ----------
+   기존: 하단 중앙(bottom:76px) → 좌측 조이스틱(120px)·대시 버튼과 겹치거나 2px 간격으로 붙어 오터치.
+   수정: 공격/대시 버튼 묶음 바로 위 오른쪽 열에 HP·MP 를 나란히 배치하고, 스킬바를 그 위로 올린다.
+     · 공격 버튼(80px, bottom 16) 상단 = 96px → 포션 bottom 104px (8px 간격)
+     · 포션 50px → 상단 154px → 스킬바 bottom 164px (10px 간격)
+     · 포션 사이 10px · 조이스틱(좌측 16~136px)과는 가로로 분리 */
+@media (max-width:520px){
+  #hud .potion-bar{left:auto;right:12px;transform:none;bottom:calc(104px + env(safe-area-inset-bottom));gap:10px}
+  #hud .qp-btn{width:50px;height:50px;border-radius:13px}
+  #hud .qp-btn .qp-ico{font-size:21px}
+  #hud .hud-skillbar{bottom:calc(164px + env(safe-area-inset-bottom))}
+  .tut{bottom:calc(232px + env(safe-area-inset-bottom))}
+  .party-hud{top:96px;left:8px;width:42vw}
+  .v5-goal{top:56px;font-size:11px;max-width:60vw}
+}
+
+/* ---------- 대장간 0강(기본) 공격력 ---------- */
+.base-atk-row{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px;margin:6px 0 2px;padding:7px 10px;border-radius:10px;
+  background:rgba(255,233,163,.06);box-shadow:inset 0 0 0 1px rgba(255,233,163,.18);font-size:12.5px}
+.base-atk-row .ap-k{font-size:11px;color:#ffe9a3;font-weight:800}
+.base-atk-row b{color:#fff;font-size:15px;font-variant-numeric:tabular-nums}
+.tag.base-atk{background:rgba(255,233,163,.16);color:#ffe9a3}
+
+/* ---------- 파티 HUD · 초대 ---------- */
+.party-hud{position:absolute;top:118px;left:16px;width:200px;display:flex;flex-direction:column;gap:5px;z-index:6;pointer-events:none}
+.party-hud .ph-h{font-size:11px;font-weight:900;color:#7dffb0;text-shadow:0 1px 3px #000;display:flex;gap:6px;align-items:center}
+.party-hud .ph-b{font-size:10px;color:#ffe9a3}
+.party-hud .ph-m{background:rgba(6,10,18,.72);border:1px solid rgba(125,255,176,.25);border-radius:9px;padding:4px 7px}
+.party-hud .ph-m.me{border-color:rgba(245,196,81,.45)}
+.party-hud .ph-m.dead{opacity:.55;filter:grayscale(.7)}
+.party-hud .ph-n{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.party-hud .ph-map{font-size:9.5px;color:#9fb0cf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph-hp{position:relative;height:10px;border-radius:5px;background:rgba(0,0,0,.6);overflow:hidden;margin:2px 0}
+.ph-hp i{display:block;height:100%;background:linear-gradient(180deg,#7dffb0,#2fae6a)}
+.ph-hp span{position:absolute;inset:0;font-size:8px;font-weight:800;display:flex;align-items:center;justify-content:center;text-shadow:0 1px 2px #000}
+.party-invite{position:fixed;left:50%;top:14px;transform:translate(-50%,-140%);z-index:80;transition:transform .25s;
+  background:linear-gradient(180deg,rgba(22,40,34,.97),rgba(10,18,16,.97));border:1px solid rgba(125,255,176,.5);border-radius:14px;padding:10px 14px;min-width:260px;box-shadow:0 18px 40px rgba(0,0,0,.6)}
+.party-invite.on{transform:translate(-50%,0)}
+.party-invite .pi-t{font-size:11px;font-weight:900;color:#7dffb0;letter-spacing:.1em}
+.party-invite .pi-m{font-size:13px;margin:4px 0 8px}
+.party-invite .pi-b{display:flex;gap:6px;justify-content:flex-end}
+.party-list{display:flex;flex-direction:column;gap:6px}
+.party-lobby{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.party-lobby:empty{display:none}
+
+/* ---------- v5 목표 HUD (탑 · 레이드 · 필드 이벤트) ---------- */
+.v5-goal{position:absolute;top:64px;left:50%;transform:translateX(-50%);z-index:7;pointer-events:none;text-align:center;
+  font-size:12.5px;font-weight:800;color:#ffe9a3;background:rgba(6,10,18,.72);border:1px solid rgba(245,196,81,.35);border-radius:10px;padding:6px 12px;line-height:1.6;max-width:min(560px,80vw)}
+.tower-floors{display:flex;flex-wrap:wrap;gap:6px}
+.lb-goals{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.lb-q.done{opacity:.75}
+.lb-q.lock{opacity:.55}
+.btn-glow{box-shadow:0 0 0 1px rgba(245,196,81,.6),0 0 16px rgba(245,196,81,.35)}
+.v5-btns{margin-top:6px}
+
+/* ---------- 비밀번호 변경 ---------- */
+.pw-form{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:6px}
+@media (max-width:640px){.pw-form{grid-template-columns:1fr}}
+
+/* ---------- 길드 멤버 (서버) ---------- */
+.gm-list{display:flex;flex-direction:column;gap:6px}
+.gm-on{font-size:10.5px;font-weight:800;white-space:nowrap}
+.gm-on.on{color:#7dffb0}
+.gm-on.off{color:#7d8aa8}
+
+/* ---------- 동료 강화 ---------- */
+.ally-up-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.ally-up-btns{display:flex;gap:5px;flex-wrap:wrap}
+.ally-up-btns .btn{flex:1;min-width:0;padding-left:6px;padding-right:6px}
+
+/* ---------- 직업 500+ 브라우저 ---------- */
+.j5-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.j5-bar #j5-search{flex:1 1 200px;min-width:160px}
+.j5-f{display:flex;align-items:center;gap:4px;font-size:11px;color:#9fb0cf}
+.j5-f select{padding:5px 6px;font-size:12px;max-width:130px}
+.j5-only input{accent-color:#7dffb0}
+.j5-wrap{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px}
+@media (max-width:760px){.j5-wrap{grid-template-columns:1fr}.j5-dpanel{max-height:none}}
+.j5-scroll{position:relative;height:420px;overflow-y:auto;border-radius:12px;background:rgba(0,0,0,.22);box-shadow:inset 0 0 0 1px var(--line);contain:strict}
+.j5-inner{position:relative;width:100%}
+.j5-row{position:absolute;left:0;right:0;height:54px;margin:2px 6px;display:flex;align-items:center;gap:9px;padding:0 9px;border-radius:10px;cursor:pointer;
+  background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px rgba(255,255,255,.05)}
+.j5-row:hover{background:rgba(255,255,255,.07)}
+.j5-row.sel{box-shadow:inset 0 0 0 2px rgba(92,225,255,.7)}
+.j5-row.cur{box-shadow:inset 0 0 0 2px rgba(245,196,81,.7)}
+.j5-ico,.j5-big{position:relative;flex:none;width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font-size:19px}
+.j5-ico i,.j5-big i{position:absolute;right:-4px;bottom:-4px;font-style:normal;font-size:12px}
+.j5-big{width:56px;height:56px;font-size:28px;border-radius:14px}
+.j5-big i{font-size:16px}
+.j5-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.j5-main b{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.j5-main .tiny{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.j5-side{flex:none}
+.j5-empty,.j5-hint{padding:18px;text-align:center;color:#9fb0cf;font-size:12.5px;line-height:1.7}
+.j5-dpanel{max-height:420px;overflow-y:auto;border-radius:12px;background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px var(--line);padding:12px}
+.j5-dh{display:flex;align-items:center;gap:10px}
+.j5-dn{font-size:15px;font-weight:900}
+.j5-k{font-size:10.5px;font-weight:900;color:#8fe8ff;letter-spacing:.08em;margin:9px 0 3px}
+.j5-sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px}
+.j5-path{display:flex;flex-wrap:wrap;gap:3px;align-items:center;font-size:11px}
+.j5-lines{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+.j5-troot{margin-bottom:6px}
+.j5-tgrid{display:grid;grid-template-columns:86px repeat(3,minmax(0,1fr));gap:4px;align-items:center}
+.j5-th{font-size:10.5px;font-weight:900;color:#9fb0cf;text-align:center}
+.j5-te{font-size:11.5px;font-weight:800}
+.j5-tc{display:flex;gap:3px;justify-content:center;flex-wrap:wrap}
+.j5-chip{font-size:10.5px;padding:3px 7px;border-radius:8px;border:1px solid;background:rgba(255,255,255,.04);color:#dfe8fa;cursor:pointer}
+.j5-chip.cur{background:rgba(245,196,81,.3);color:#fff}
+.j5-chip.next{background:rgba(125,255,176,.22);box-shadow:0 0 10px rgba(125,255,176,.35)}

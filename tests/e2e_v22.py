@@ -76,9 +76,9 @@ async def main():
         await A.goto(URL)
         ok(await wait_for(A, "() => C.Net && C.Net.online === true", 15000), '서버 온라인 연결')
         cfg = await ev(A, "() => ({v: CHRONO_CONFIG.VERSION, s: (function(){ var x = document.createElement('script'); return true; })()})")
-        ok(cfg['v'] == '2.2.0', "config.js VERSION='2.2.0'", cfg['v'])
+        ok(cfg['v'] == '2.3.0', "config.js VERSION='2.3.0' (v2.3.0 에서 버전 갱신)", cfg['v'])
         h = await ev(A, "async () => (await (await fetch(C.Net.base + '/health')).json())")
-        ok(h['version'] == '2.2.0' and 'initialSyncFailed' in h and h['syncTimeout'] == 12000, '/health v2.2.0 · initialSyncFailed · syncTimeout 12000')
+        ok(h['version'] == '2.3.0' and 'initialSyncFailed' in h and h['syncTimeout'] == 12000, '/health v2.3.0 · initialSyncFailed · syncTimeout 12000 (v2.3.0 에서 버전 갱신)')
         dm = await ev(A, "() => { var t={a:1,b:{c:1}}; C.U.deepMerge(t,{a:2,b:{c:2,d:3},e:4}); var s={a:1,b:{c:1}}; C.U.deepAssign(s,{a:2,b:{c:2}}); return [t, s]; }")
         ok(dm[0] == {'a': 1, 'b': {'c': 1, 'd': 3}, 'e': 4} and dm[1] == {'a': 2, 'b': {'c': 2}}, 'U.deepMerge 원형(빈 키만) · U.deepAssign(덮어쓰기) 유지')
 
@@ -227,6 +227,8 @@ async def main():
         ok(dup['k1'] == 'cosmetic' and dup['has'] and not dup['d1'], '코스메틱 부품 획득(황금 광휘 오라)', json.dumps(dup))
         ok(dup['d2'] and dup['conv'] and dup['conv'].get('stones') == 60 and dup['gain'] == 60, '중복 → 강화석 60 환원', json.dumps(dup['conv']))
         await ev(A, "() => C.UI.close()")
+        # 10연차는 난수라 epic 코스메틱(무지개 오라)이 먼저 나올 수 있다 → '미획득' 상태를 고정
+        await ev(A, "() => { var p=C.Game.player; p.cosmetics = p.cosmetics.filter(function(x){ return x !== 'aura_rainbow' && x !== 'aura_galaxy'; }); }")
         await ev(A, "() => C.Look.open()")
         lk = await ev(A, "() => ({gold: !!Array.from(document.querySelectorAll('.cz-chip')).find(function(b){return b.textContent.indexOf('황금 광휘')>=0 && !b.classList.contains('locked')}), rain: !!Array.from(document.querySelectorAll('.cz-chip.locked')).find(function(b){return b.textContent.indexOf('무지개')>=0})})")
         ok(lk['gold'] and lk['rain'], '획득 코스메틱 해금 · 미획득 가챠 오라는 잠금 표시', json.dumps(lk))

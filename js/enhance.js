@@ -299,6 +299,35 @@
 
   En.canAfford = function (p, cost) { return p.gold >= cost.gold && p.stones >= cost.stone; };
 
+  /* v2.3: 0강(기본) 공격력 — 같은 무기를 +0 · 초월 0 · 파괴 없음 상태로 둔 실제 공격력 (C.Stats.compute 그대로 사용)
+     · base   : +0 기준 캐릭터 공격력 (레벨·직업·칭호 등 모두 반영, 강화 배율만 1)
+     · weapon : 무기 자체 기본 배율(w.atk)
+     · cur    : 현재 공격력, bonus = cur - base (강화로 얻은 몫), mult = 현재 강화 배율 */
+  En.baseAtk = function (p, wid) {
+    wid = wid || p.weapon || 'wooden_club';
+    var ws = C.W.state(p, wid), w = D.WMAP[wid] || D.WMAP.wooden_club;
+    var keep = { lv: ws.lv, tr: ws.tr, broken: ws.broken, eq: p.weapon };
+    var base, cur;
+    try {
+      p.weapon = wid;
+      cur = C.Stats.compute(p).atk;
+      ws.lv = 0; ws.tr = 0; ws.broken = false;
+      base = C.Stats.compute(p).atk;
+    } finally { ws.lv = keep.lv; ws.tr = keep.tr; ws.broken = keep.broken; p.weapon = keep.eq; }
+    return {
+      wid: wid, name: w.name, weapon: w.atk, lv: ws.lv, tr: ws.tr || 0, broken: !!ws.broken,
+      base: Math.round(base), cur: Math.round(cur), bonus: Math.round(cur) - Math.round(base),
+      mult: C.W.mult(ws.lv, ws.tr, ws.broken)
+    };
+  };
+  En.baseAtkHtml = function (p, wid, compact) {
+    var b = En.baseAtk(p, wid);
+    if (compact) return '<span class="tag base-atk" id="base-atk-tag" title="이 무기를 +0(기본)으로 둔 공격력">0강 기본 ' + U.fmt(b.base) + '</span>';
+    return '<div class="base-atk-row" id="base-atk"><span class="ap-k">0강(기본) 공격력</span> <b id="base-atk-v">' + U.fmt(b.base) + '</b>' +
+      ' <span class="tiny dim">· 무기 기본 배율 ×' + b.weapon.toFixed(2) + ' · 현재 +' + b.lv + (b.tr ? ' 초월 ' + roman(b.tr) : '') + (b.broken ? ' (파괴됨)' : '') +
+      ' 강화 보너스 <span id="base-atk-bonus">' + (b.bonus >= 0 ? '+' : '') + U.fmt(b.bonus) + '</span></span></div>';
+  };
+
   En.log = function (p, html) {
     p.enhanceLog = p.enhanceLog || [];
     p.enhanceLog.unshift({ t: Date.now(), html: html });

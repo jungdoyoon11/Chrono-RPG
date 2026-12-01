@@ -1433,7 +1433,8 @@
 
   Combat.hitMonster = function (world, m, baseDmg, opts) {
     opts = opts || {};
-    if (m.dead) return 0;
+    if (!m || m.dead) return 0;
+    if (m.isBoss || m === world.boss) return Combat.hitBoss(world, m, baseDmg, opts);
     var pl = world.player;
     var crit = opts.crit != null ? opts.crit : (Math.random() < pl.stats.crit);
     var dmg = baseDmg * U.rand(0.92, 1.08) * (crit ? pl.stats.critDmg : 1);
@@ -1807,7 +1808,9 @@
           pl.y = tgt.y + 20;
           pl.facing = tgt.x > pl.x ? 1 : -1;
           FX.warp(pl.x, pl.y, col);
-          Combat.hitMonster(world, tgt, pl.stats.atk * powBase * pl.stats.skillMul, { color: col, crit: true, knock: 120 });
+          var blinkDmg = pl.stats.atk * powBase * pl.stats.skillMul;
+          if (tgt.isBoss || tgt === world.boss) Combat.hitBoss(world, tgt, blinkDmg, { color: col, crit: true, knock: 0 });
+          else Combat.hitMonster(world, tgt, blinkDmg, { color: col, crit: true, knock: 120 });
           FX.slash(pl.x, pl.y - 10, pl.facing > 0 ? 0 : Math.PI, 90, 2.2, col, { width: 18, shake: 8 });
           FX.flash(col, 0.12); FX.stop(0.06);
         } else {
