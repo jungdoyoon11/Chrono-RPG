@@ -16,7 +16,7 @@
     HEALTH_RETRY: 2,            // 헬스체크 재시도 횟수
     SAME_ORIGIN: true,          // 페이지가 http(s)로 서빙 중이면 같은 오리진 자동 시도
     MULTI: true,                // 멀티플레이 UI 사용
-    VERSION: '2.3.0'
+    VERSION: '2.4.0'
   };
 
   /* ?server=... 또는 localStorage('chrono.serverUrl') 우선순위 */

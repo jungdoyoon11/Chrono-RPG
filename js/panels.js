@@ -1,7 +1,7 @@
 /* panels.js — 대장간 · 인벤토리 · 도감 · 상점 · 설정 · 전직 · 회귀 · GM */
 (function () {
   'use strict';
-  var C = window.C, U = C.U, D = C.DATA;
+  var C = window.C, U = C.U, D = C.DATA, FX = C.FX; /* v2.4: FX 미선언으로 파괴 의식·초월 강화 확인 후 ReferenceError 가 나던 문제 수정 */
 
   var UI = C.UI;
   var forgeRunning = false;
@@ -32,6 +32,8 @@
     var prot = C.Prog.countItem(p, 'scroll_protect');
     var luck = C.Prog.countItem(p, 'scroll_luck');
     var rest = C.Prog.countItem(p, 'scroll_restore');
+    var awk = C.Prog.countItem(p, 'scroll_awaken');
+    var awkWhy = ws.broken ? '파괴된 무기에는 사용할 수 없습니다' : ws.lv >= 99 ? '이미 +99입니다' : awk <= 0 ? '각성의 주문서가 없습니다' : '';
     var isClub = wid === 'wooden_club';
     var status = ws.broken ? '파괴됨' : '+' + ws.lv + (ws.tr ? ' · 초월 ' + C.Enhance.roman(ws.tr) : '');
 
@@ -55,6 +57,14 @@
       '</div>' +
 
       '<div class="forge-side">' +
+      /* v2.4: 주문서 보유량 (보호 · 축복 · 복원 · 각성) + 각성의 주문서 즉시 사용 */
+      '<div class="forge-scrolls" id="forge-scrolls">' +
+      '<span class="fs-pill" title="보호의 주문서">📜 <b id="fs-protect">' + prot + '</b></span>' +
+      '<span class="fs-pill" title="축복의 주문서">✨ <b id="fs-luck">' + luck + '</b></span>' +
+      '<span class="fs-pill" title="복원의 주문서">🧾 <b id="fs-restore">' + rest + '</b></span>' +
+      '<span class="fs-pill awaken" title="각성의 주문서">🌟 <b id="fs-awaken">' + awk + '</b></span>' +
+      '<button class="btn btn-sm fs-awaken-btn" id="forge-awaken" ' + (awkWhy ? 'disabled title="' + awkWhy + '"' : '') + ' onclick="C.UI.forgeAwaken()">🌟 각성 사용 (+3)</button>' +
+      '</div>' +
       '<div class="rate-box"><span class="k">강화 비용</span><span style="display:flex;gap:6px">' +
       '<span class="cost ' + (canGold ? 'ok' : 'no') + '">🪙 ' + U.fmt(cost.gold) + '</span>' +
       '<span class="cost ' + (canStone ? 'ok' : 'no') + '">💎 ' + cost.stone + '</span></span></div>' +
@@ -171,7 +181,7 @@
   UI.forgeTranscend = function () {
     var p = C.Game.player;
     var self = this;
-    this.confirm('초월 강화', '성공하면 초월 단계가 오르고(공격력 ×1.75), 실패하면 +90으로 떨어집니다. 진행할까요?', function () {
+    this.forgeConfirm('초월 강화', '성공하면 초월 단계가 오르고(공격력 ×1.75), 실패하면 +90으로 떨어집니다. 진행할까요?', function () {
       var res = C.Enhance.transcend(p);
       if (!res.ok) { self.toast(res.msg, 'red'); return; }
       if (res.outcome === 'transcend') {
@@ -197,12 +207,34 @@
     this.forgeDone();
   };
 
+  /* v2.4: 대장간 안에서 쓰는 확인창 — 확인/취소 모두 대장간 화면으로 돌아와 갱신된다 */
+  UI.forgeConfirm = function (title, msg, cb, danger) {
+    var p = C.Game.player, wid = p && p.weapon;
+    var self = this;
+    this.open({
+      title: title, narrow: true,
+      build: function () {
+        return {
+          body: '<p style="font-size:13.5px;line-height:1.7;color:#c8d6ef">' + msg + '</p>',
+          footer: '<button class="btn btn-ghost" id="confirm-no">취소</button>' +
+            '<button class="btn ' + (danger ? 'btn-danger' : 'btn-primary') + '" id="confirm-yes">확인</button>'
+        };
+      }
+    });
+    var back = function () { self.openForge(wid); };
+    var yes = document.getElementById('confirm-yes'), no = document.getElementById('confirm-no');
+    if (no) no.onclick = function () { back(); };
+    if (yes) yes.onclick = function () { back(); cb(); };
+    var x = document.querySelector('#modal-root .modal-x');
+    if (x) x.onclick = function () { back(); };
+  };
+
   UI.forgeShatter = function () {
     var p = C.Game.player;
     var ws = C.W.equippedState(p);
     if (ws.lv < 20) { this.toast('+20 이상이어야 파괴 의식을 할 수 있습니다.', 'red'); return; }
     var self = this;
-    this.confirm('파괴 의식', '<b>+' + ws.lv + '</b> 강화 단계의 무기를 스스로 부숩니다. 파괴 횟수가 증가하며, 파괴된 무기로 보스를 처치하면 무언가가 깨어날지도 모릅니다.<br><br>정말 진행할까요?', function () {
+    this.forgeConfirm('파괴 의식', '<b>+' + ws.lv + '</b> 강화 단계의 무기를 스스로 부숩니다. 파괴 횟수가 증가하며, 파괴된 무기로 보스를 처치하면 무언가가 깨어날지도 모릅니다.<br><br>정말 진행할까요?', function () {
       var r = C.Enhance.shatter(p);
       if (!r.ok) { self.toast(r.msg, 'red'); return; }
       C.Audio.play('destroy');
@@ -210,6 +242,24 @@
       self.toast('무기가 파괴되었습니다... (파괴 ' + p.destroyCount + '회)', 'red');
       self.forgeDone();
     }, true);
+  };
+
+  /* v2.4: 각성의 주문서 — 기존 규칙(Prog.useItem: 장착 무기 +3 · 파괴 무기 불가 · +99 불가) 그대로 사용 */
+  UI.forgeAwaken = function () {
+    var p = C.Game.player;
+    if (!p || forgeRunning) return;
+    var before = C.W.equippedState(p).lv;
+    var res = C.Prog.useItem(p, 'scroll_awaken');
+    this.toast(res.msg, res.ok ? 'gold' : 'red');
+    if (res.ok) {
+      var ws = C.W.equippedState(p);
+      if (C.Enhance.log) C.Enhance.log(p, '<span class="g">각성의 주문서</span> ' + D.WMAP[p.weapon].name + ' +' + before + ' → +' + ws.lv);
+      FX.flash('#ffe9a3', 0.4);
+      this.forgeFx = { outcome: 'great', t: 0, color: '#ffe9a3' };
+      C.bus.emit('awaken', { wid: p.weapon, from: before, to: ws.lv });
+    }
+    this.forgeDone();
+    return res;
   };
 
   /* ══════════════════ 인벤토리 ══════════════════ */

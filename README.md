@@ -1,4 +1,4 @@
-# 크로노 RPG v2.3.0 (v5)
+# 크로노 RPG v2.4.0 (v6)
 
 시간의 균열을 넘어 세계의 끝까지.
 단련하고, 깨뜨리고, 다시 태어나는 **2D 액션 RPG** — 이제 **실시간 멀티 협동**과 **클라우드 세이브**까지.
@@ -75,6 +75,28 @@ v1의 모든 단독 플레이 기능은 그대로 유지되며, **서버가 없�
 - 튜닝 상수: `C.J5.TIERS/GRADES/ELEMENTS/LINES`, `C.J5.DEBOUNCE`, `C.Ally.UP`, `C.V5.LB.CAPS/QUESTS/TRANS_PER`, `C.V5.Tower.TIME/goal/scale/reward`, `C.V5.Events.FIRST/GAP/MIMIC_CHANCE`, `C.V5.Raid.DEF`, `C.V5.Relic.LIST/RECIPES`, 서버 `PARTY`
 - 현금 결제 없음 — 다이아는 계속 플레이 보상 전용(돌파 +30, 탑 보스층 +5, 레이드 +10/+30)
 - E2E: `tests/e2e_v23.py` (서버 기동 후 `BASE=http://127.0.0.1:3111 SHOTS=/tmp/shots23 python3 tests/e2e_v23.py`)
+
+## 0-4. v2.4.0 (v6) 추가
+
+| # | 영역 | 내용 · 진입점 |
+| --- | --- | --- |
+| 1 | 📋 일일·주간·메인 퀘스트 | 로비 `📋 퀘스트`(`#btn-quests`, 수령 가능 수 배지) → 탭 4개: 📅 일일 6종(처치 150·정예 5·보스 1·무기 강화 15·장비 강화 3·탑 1층, 매일 자정 초기화) + 올클리어 보너스(💠5) · 🗓️ 주간 6종(처치 1500·보스 10·강화 120·탑 8층·레이드 2·장비 20, 월요일 초기화) + 올클리어 보너스(💠20 · 각성의 주문서) · 📖 메인 18장(스토리 대사 + 레벨·보스·전직·탑·한계 돌파 진행도 연계, 순서대로 해금) · 🗺️ 지역(기존 킬 마일스톤 그대로). 일일/주간 보상은 레벨 비례(×(1+0.12·(Lv−1))). 진행도는 `kill`·`Boss.kill`·`enhanced`·`gear:enhanced`·`tower:clear`·`Raid.grant` 감싸기로 추적 → 세이브 `questBook` (로컬 + `/api/save`) — `js/quests.js` |
+| 2 | 🗼 무한의 탑 템포 | `Tower.goal(f)` = `min(20, 5+floor(f/4))` (기존 `min(30, 8+floor(f/3))` 보다 모든 층에서 작음, 1층 8→5) · 동시 스폰 `min(22, 사냥터 spawn+6)` (기존 최대 14) · 재생성 간격 0.3~0.65초 + 2마리 버스트 (기존 1.0~2.2초 1마리). 튜닝 상수 `C.V5.Tower.SPAWN_MAX/SPAWN_BONUS/SPAWN_GAP/SPAWN_BURST` — `js/v5.js` |
+| 3 | 💀 파괴 의식 후 대장간 유지 | `UI.forgeShatter` 가 대장간 전용 확인창 `UI.forgeConfirm` 사용 → 확인·취소·✕ 모두 대장간으로 복귀 후 즉시 갱신(파괴됨 · 복원 버튼). 초월 강화 확인창도 동일. panels.js 에서 `FX` 가 선언되지 않아 확인 후 `ReferenceError: FX is not defined` 로 자동 저장(`forgeDone`)까지 건너뛰던 원인도 함께 수정 — `js/panels.js` |
+| 4 | 🛡️ 장비 업데이트 | 로비 `🛡️ 장비` / 인벤토리 `장비` 탭. 갑옷·장갑·장화 4→7티어(심연 ×5.2 · 크로노 ×7.0 · 초월 ×9.5, 신규 보스 핵 필요) · 신규 부위 투구(체력)·목걸이(치명타)·반지(치명 피해) 7티어 · 강화 한도 +15→+25(+16부터 성공률 80%→하락, 파괴 없음) · 티어별 추가 옵션 1~3줄(공격·체력·방어·치명·치명 피해·골드·경험치·드롭·이동) + 옵션 재설정(골드·강화석·유물 파편) · 세트 효과(같은 티어 이상 3/6부위: 사슬·강철·용비늘·심연·크로노·초월). 기존 4티어 수치·상점 구매 흐름 유지 — `js/gear6.js` |
+| 5 | 🐉 신규 던전 보스 4종 | ❄️ 빙결의 여제(Lv.30) · ⚙️ 태엽 거신(Lv.58) · 🌑 심연의 군주(Lv.95) · 🧵 시간의 직조자(Lv.110). 고유 패턴 5종 + 전용 텔레그래프: `v6rings` 동심원 충격파(안전 고리 존재) · `v6grid` 격자 폭격 2파(체크무늬 → 반대 칸) · `v6vortex` 중력 소용돌이(흡인 + 폭발) · `v6spiral` 나선 탄막 · `v6blink` 순간이동 강타. 기믹: 얼음 갑옷(60/30% 보호막+수정 소환) · 과부하(가속 후 과열 기절) · 심연 흡인 · 시간 역행(40% 1회 회복). 전용 보상: 보스 핵 4종(상위 장비 재료) · 각성의 주문서 확률 · 칭호 5종(보스별 + 4종 정복) · 도감 연대기 · 스토리. `bosses.js` 는 그대로, `D.BOSSES`/`D.BMAP` 에 데이터 등록(기존 11종 뒤) — `js/bosses6.js` |
+| 6 | 🌟 대장간 각성의 주문서 | 대장간 상단 주문서 줄 `#forge-scrolls`: 📜보호 · ✨축복 · 🧾복원 · 🌟각성 보유량 + `🌟 각성 사용 (+3)`(`#forge-awaken`). 기존 `Prog.useItem('scroll_awaken')` 규칙 그대로(장착 무기 +3 · 파괴 무기 불가 · +99 불가 · 상한 99), 불가 사유는 버튼 비활성 + 툴팁. 사용 후 대장간 유지·강화 기록 — `js/panels.js` (`UI.forgeAwaken`) |
+| 7 | 📈 난이도 · 레벨업 속도 | 경험치 요구량 = 원본 × (1.3 + 0.028·Lv) (Lv.10 ×1.58 · Lv.50 ×2.7 · Lv.99 ×4.07), 한계 돌파 구간은 추가 × (1 + 0.03·(Lv−100)) (Lv.110 ×5.7 · Lv.150 ×13.8 · Lv.199 ×27). 사냥터 몬스터 체력 ×1.15~1.75 · 공격 ×1.10~1.38 · 골드 ×1.05~1.25(깊을수록 큼), 기존 보스 체력 ×1.35 · 공격/패턴 피해 ×1.15 · 경험치 ×1.6 · 골드/강화석 ×1.2, 지역 퀘스트 경험치 ×1.5. 원본 값은 `C.V6.Balance.orig` / `expNeedV23` 로 보존 — `js/v6.js` |
+| 8 | 🎁 유저 간 선물 | 로비 `🎁 선물`(`#btn-gift`, 대기 수 배지) → 📤 보내기(아이디 · 닉네임 · 캐릭터 이름, 골드·강화석·시간의 파편·아이템 22종, 메시지) · 📥 선물함(받기 / 모두 받기) · 🧾 보낸 기록. 보내기 전 세이브 저장 → 서버가 **저장된 세이브에서 차감** → 받는 계정 선물함(DB) → 온라인이면 WS `userGift` 실시간 토스트, 아니면 재접속 시 선물함. 로컬도 서버 원장(seq)과 같은 양만 반영(`v6giftSeq`), 늦은 세이브는 서버가 보정. 클라이언트·서버 모두 음수·0·소수·NaN·보유량 초과·자기 자신·미존재 유저·선물 불가 아이템 차단, 서버는 1분 6회·하루 20회·일일 한도·중복 수령도 차단 — `js/gift.js` |
+| 9 | 📰 패치노트 | 로비 상단 `📰 v2.4.0`(`#btn-patch-top`) · 로비 `📰 패치노트`(처음엔 NEW) · 캐릭터 선택 화면 · 설정. 버전 탭(v2.4.0 · 2.3.0 · 2.2.0 · 2.1.0 · 2.0.0). 비공개 히든 직업의 이름·아이디·스킬명은 노트에 없고, 혹시 들어가도 `sanitize` 가 `???` 로 치환 — `js/patchnotes.js` |
+
+- 새 파일: `js/v6.js`(코어·세이브 보정·밸런스·로비 버튼 줄), `js/gear6.js`, `js/bosses6.js`, `js/quests.js`, `js/gift.js`, `js/patchnotes.js`, `css/v6.css`, `tests/e2e_v24.py`, `tests/sim_growth.py` (index.html 에서 `v5.js` 다음 로드)
+- 수정 파일: `js/config.js`(VERSION `2.4.0` 만), `js/v5.js`(탑 템포), `js/panels.js`(대장간 3·6 + FX 선언), `index.html`, `tests/e2e_v22.py`·`tests/e2e_v23.py`(버전 기대값만). `game.js · v4.js · auth.js · util.js · entities.js · net.js · jobs500.js · bosses.js` 는 v2.3.0 과 바이트 동일 — 기존 함수는 감싸기만 함
+- 세이브 신규 필드(없으면 자동 보정, 기존 값 미변경): `questBook{day,week,daily,weekly,main,stats}`, `gear.{helm,neck,ring}`, `gearTier.{helm,neck,ring}`, `gearOpts`, `v6giftSeq`(선물 원장 seq, 서버가 기록)
+- 튜닝 상수: `C.V6.Balance.EXP/ZONE/BOSS/QUEST_EXP`, `C.V5.Tower.SPAWN_*`, `C.Quests.DAILY/WEEKLY/MAIN/*_BONUS`, `C.V6.Gear.HIGH/OPT_POOL/SETS/rate`, `C.V6.Bosses.LIST`, 서버 `UGIFT`(환경변수 `GIFT_MIN_LEVEL`·`GIFT_PER_MIN`·`GIFT_DAILY_COUNT`)
+- 현금 결제 없음 — 다이아는 계속 플레이 보상 전용(퀘스트·돌파·탑·레이드). 선물로는 다이아를 주고받을 수 없음
+- E2E: `tests/e2e_v24.py` (서버 기동 후 `BASE=http://127.0.0.1:3111 SHOTS=/tmp/shots24 python3 tests/e2e_v24.py`) · 성장 시뮬레이션: `python3 tests/sim_growth.py <v2.3 index.html> <v2.4 index.html>`
+- 스크린샷/결과는 저장소 밖(`SHOTS`, 기본 `/tmp/shots24`)에 저장
 
 ## 1. 바로 실행
 
@@ -228,7 +250,7 @@ chrono-club-rpg/
 │   ├── util.js      유틸·이벤트 버스·설정
 │   ├── data.js      스킬·직업·몬스터·지역·아이템
 │   ├── weapons.js   무기 45종·상점·장비
-│   ├── bosses.js    보스 11종·스토리
+│   ├── bosses.js    보스 11종·스토리 (v2.4 신규 4종은 bosses6.js)
 │   ├── guild.js     길드·미션·상점·동료
 │   ├── audio.js     WebAudio 합성 효과음
 │   ├── fx.js        파티클·슬래시·빔·유성
@@ -241,7 +263,9 @@ chrono-club-rpg/
 │   ├── panels.js    대장간·도감·상점·설정·GM
 │   ├── multi.js     멀티 방·WS·원격 렌더·채팅 (v2)
 │   ├── auth.js      계정·세이브 (오프라인 + 온라인)
-│   └── game.js      루프·입력·카메라·저장
+│   ├── game.js      루프·입력·카메라·저장
+│   ├── v6.js · gear6.js · bosses6.js · quests.js · gift.js · patchnotes.js   v2.4.0 (v6)
+│   └── (gmx · v4 · pvp · jobs500 · party · v5 · cosmetic)  v2.1~v2.3
 └── README.md
 ```
 

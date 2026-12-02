@@ -76,9 +76,9 @@ async def main():
         await A.goto(URL)
         ok(await wait_for(A, "() => C.Net && C.Net.online === true", 15000), '서버 온라인 연결')
         cfg = await ev(A, "() => ({v: CHRONO_CONFIG.VERSION, s: (function(){ var x = document.createElement('script'); return true; })()})")
-        ok(cfg['v'] == '2.3.0', "config.js VERSION='2.3.0' (v2.3.0 에서 버전 갱신)", cfg['v'])
+        ok(cfg['v'] == '2.4.0', "config.js VERSION='2.4.0' (v2.4.0 에서 버전 갱신)", cfg['v'])
         h = await ev(A, "async () => (await (await fetch(C.Net.base + '/health')).json())")
-        ok(h['version'] == '2.3.0' and 'initialSyncFailed' in h and h['syncTimeout'] == 12000, '/health v2.3.0 · initialSyncFailed · syncTimeout 12000 (v2.3.0 에서 버전 갱신)')
+        ok(h['version'] == '2.4.0' and 'initialSyncFailed' in h and h['syncTimeout'] == 12000, '/health v2.4.0 · initialSyncFailed · syncTimeout 12000 (v2.4.0 에서 버전 갱신)')
         dm = await ev(A, "() => { var t={a:1,b:{c:1}}; C.U.deepMerge(t,{a:2,b:{c:2,d:3},e:4}); var s={a:1,b:{c:1}}; C.U.deepAssign(s,{a:2,b:{c:2}}); return [t, s]; }")
         ok(dm[0] == {'a': 1, 'b': {'c': 1, 'd': 3}, 'e': 4} and dm[1] == {'a': 2, 'b': {'c': 2}}, 'U.deepMerge 원형(빈 키만) · U.deepAssign(덮어쓰기) 유지')
 

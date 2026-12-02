@@ -83,9 +83,9 @@ async def main():
         await A.goto(URL)
         ok(await wait_for(A, "() => C.Net && C.Net.online === true", 15000), '서버 온라인 연결')
         cfgsrc = await ev(A, "async () => await (await fetch('/js/config.js')).text()")
-        ok(await ev(A, "() => CHRONO_CONFIG.VERSION") == '2.3.0' and "SERVER_URL: 'https://chrono-rpg-server.onrender.com'" in cfgsrc, "config.js VERSION='2.3.0' · SERVER_URL 유지 (테스트는 ?server= 로만 덮어씀)")
+        ok(await ev(A, "() => CHRONO_CONFIG.VERSION") == '2.4.0' and "SERVER_URL: 'https://chrono-rpg-server.onrender.com'" in cfgsrc, "config.js VERSION='2.4.0' · SERVER_URL 유지 (테스트는 ?server= 로만 덮어씀) (v2.4.0 에서 버전 갱신)")
         h = await ev(A, "async () => (await (await fetch(C.Net.base + '/health')).json())")
-        ok(h['version'] == '2.3.0' and 'initialSyncFailed' in h and h['syncTimeout'] == 12000, '/health v2.3.0 · initialSyncFailed · syncTimeout 12000')
+        ok(h['version'] == '2.4.0' and 'initialSyncFailed' in h and h['syncTimeout'] == 12000, '/health v2.4.0 · initialSyncFailed · syncTimeout 12000 (v2.4.0 에서 버전 갱신)')
         reg = await ev(A, "() => ({ dm: (function(){ var t={a:1,b:{c:1}}; C.U.deepMerge(t,{a:2,b:{c:2,d:3},e:4}); return t; })(), sl: typeof C.Settings.load, ta: typeof C.Game.setTouchActive === 'function' && typeof C.Game.detectTouchDefault === 'function' && typeof C.Game.syncTouchUI === 'function' && typeof C.Game.bindInputMode === 'function', lo: typeof C.Auth.logout })")
         ok(reg['dm'] == {'a': 1, 'b': {'c': 1, 'd': 3}, 'e': 4} and reg['sl'] == 'function' and reg['ta'] and reg['lo'] == 'function', '회귀 기준: U.deepMerge 원형 · Settings.load · touchActive 함수군 · Auth.logout')
 

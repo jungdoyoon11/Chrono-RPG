@@ -7,6 +7,7 @@
    9) 길드 멤버 탭: 서버(/api/guilds?id=)의 실제 가입 멤버(닉네임·레벨·역할·기여도·접속 상태)
    + 로비 v5 버튼 · 세이브 하위 호환(신규 필드만 보정)
    - 기존 함수는 감싸기(wrap)만 하고 원본 로직은 그대로 둔다. 다이아는 획득 전용(현금 결제 없음).
+   v2.4.0: 무한의 탑 템포 개선(Tower.goal 감소 · 스폰 수/빈도 증가) — Tower.SPAWN_*
    ------------------------------------------------------------ */
 (function () {
   'use strict';
@@ -305,7 +306,15 @@
      ══════════════════════════════════════════════ */
   var Tower = (V5.Tower = {});
   Tower.TIME = 120;                /* 층 제한 시간(초) */
-  Tower.goal = function (f) { return Math.min(30, 8 + Math.floor(f / 3)); };
+  /* v2.4: 필요 처치 수 감소 (기존 min(30, 8+floor(f/3)) → min(20, 5+floor(f/4))) */
+  Tower.goal = function (f) { return Math.min(20, 5 + Math.floor(f / 4)); };
+  Tower.goalV23 = function (f) { return Math.min(30, 8 + Math.floor(f / 3)); };
+  /* v2.4: 한 층에서 더 많이 · 더 자주 생성 (기존 최대 14 · 간격 1.0~2.2초) */
+  Tower.SPAWN_MAX = 22;              /* 층 동시 생존 최대 */
+  Tower.SPAWN_BONUS = 6;             /* 사냥터 기본 spawn + 6 */
+  Tower.SPAWN_GAP = [0.3, 0.65];     /* 재생성 간격(초) */
+  Tower.SPAWN_BURST = 2;             /* 재생성 시 한 번에 생성되는 수 */
+  Tower.spawnCount = function (base) { return Math.min(Tower.SPAWN_MAX, (base.spawn || 9) + Tower.SPAWN_BONUS); };
   Tower.scale = function (f) {
     var band = (f - 1) % 10, cycle = Math.floor((f - 1) / 50);
     return { hp: (1 + 0.15 * band) * Math.pow(1.6, cycle), atk: (1 + 0.08 * band) * Math.pow(1.4, cycle), reward: 1 + 0.1 * band };
@@ -325,7 +334,7 @@
     var zone = U.clone(base);
     zone.name = '무한의 탑 ' + floor + '층';
     zone.towerBase = base.id;
-    zone.spawn = Tower.isBoss(floor) ? 4 : Math.min(14, (base.spawn || 9) + 1);
+    zone.spawn = Tower.isBoss(floor) ? 4 : Tower.spawnCount(base);
     var boss = Tower.isBoss(floor) ? Tower.bossFor(floor) : null;
     var world = C.Game.makeWorld('hunt', zone, boss);
     world.tower = { floor: floor, kills: 0, goal: boss ? 1 : Tower.goal(floor), time: 0, limit: Tower.TIME + (boss ? 60 : 0), done: false, scale: Tower.scale(floor), boss: !!boss };
@@ -645,6 +654,15 @@
     var gdt = dt * ((C.GM && C.GM.speed) || 1);
     try {
       if (w.tower && !w.tower.done) {
+        /* v2.4: 탑 일반 층은 재생성 간격 단축 + 버스트 생성 */
+        if (!w.tower.boss && w.zone) {
+          var aliveT = 0; for (var ai = 0; ai < w.monsters.length; ai++) if (!w.monsters[ai].dead) aliveT++;
+          if (w.spawnT > Tower.SPAWN_GAP[1]) {
+            w.spawnT = U.rand(Tower.SPAWN_GAP[0], Tower.SPAWN_GAP[1]);
+            for (var bi = 1; bi < Tower.SPAWN_BURST && aliveT + bi < (w.zone.spawn || 8); bi++) C.Game.spawnMonster(w, false);
+          }
+          w.tower.spawned = (w.tower.spawned || 0);
+        }
         w.tower.time += gdt;
         if (w.tower.time >= w.tower.limit) { w.tower.timeout = true; Tower.finish(w, false); }
       }
